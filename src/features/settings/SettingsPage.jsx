@@ -7,6 +7,7 @@ import { Icon } from '../../components/Icon'
 import { PageHeader } from '../../components/crm/CrmUi'
 import { ProfileSettings, PreferencesSettings, SignInSettings } from './AccountSettings'
 import { CompanySettings, RegionalSettings, ListsSettings } from './OrganizationSettings'
+import { NumberingSettings } from './NumberingSettings'
 import './settings.css'
 
 const ACCOUNT = [
@@ -17,6 +18,7 @@ const ACCOUNT = [
 const ORGANIZATION = [
   { key: 'company', label: 'Company', icon: 'building' },
   { key: 'regional', label: 'Regional', icon: 'globe' },
+  { key: 'numbering', label: 'Numbering', icon: 'receipt' },
   { key: 'lists', label: 'Lists and media', icon: 'listBullet' },
 ]
 
@@ -40,6 +42,7 @@ export default function SettingsPage({ themeMode, onThemeChange }) {
   else if (active === 'security') content = <SignInSettings access={access} />
   else if (active === 'company') content = <CompanySettings />
   else if (active === 'regional') content = <RegionalSettings />
+  else if (active === 'numbering') content = <NumberingSettings />
   else if (active === 'lists') content = <ListsSettings />
   else content = <PreferencesSettings access={access} themeMode={themeMode} onThemeChange={onThemeChange} />
 

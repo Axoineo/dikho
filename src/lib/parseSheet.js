@@ -200,7 +200,8 @@ export async function parseXlsx(bytes) {
   const sharedStrings = []
   if (files['xl/sharedStrings.xml']) {
     const xml = decoder.decode(files['xl/sharedStrings.xml'])
-    for (const [, block] of xml.matchAll(/<si>([\s\S]*?)<\/si>/g)) {
+    // <si/> is an empty string: it still counts, or every later index is off by one.
+    for (const [, block = ''] of xml.matchAll(/<si\s*\/>|<si>([\s\S]*?)<\/si>/g)) {
       // Rich-text runs split a single string across several <t> nodes.
       const text = [...block.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((m) => m[1]).join('')
       sharedStrings.push(decodeXml(text))
@@ -215,9 +216,10 @@ export async function parseXlsx(bytes) {
   for (const [, rowXml] of sheetXml.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)) {
     if (rows.length >= LIMITS.maxRows) throw limitError(`The file has more than ${LIMITS.maxRows} rows`)
     const row = []
-    for (const cell of rowXml.matchAll(/<c([^>]*)>([\s\S]*?)<\/c>/g)) {
-      const attrs = cell[1]
-      const body = cell[2]
+    // <c r="B2" s="1"/> is an empty cell with formatting. Matched on its own, or it
+    // would run on into the next cell and take that one's value.
+    for (const [, empty, filled, body = ''] of rowXml.matchAll(/<c([^>]*)\/>|<c([^>]*)>([\s\S]*?)<\/c>/g)) {
+      const attrs = empty ?? filled
       const type = attrs.match(/t="([^"]+)"/)?.[1]
       const ref = attrs.match(/r="([A-Z]+\d+)"/)?.[1]
 
@@ -349,6 +351,20 @@ function listToTable(list) {
   return { columns, rows: nonEmpty(rows) }
 }
 
+// Excel on Windows saves "CSV (Comma delimited)" in its own encoding, where a
+// dash or a curly quote is not valid UTF-8 and would be read as a question mark.
+function decodeText(buffer) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer)
+  } catch {
+    try {
+      return new TextDecoder('windows-1252').decode(buffer)
+    } catch {
+      return new TextDecoder().decode(buffer)
+    }
+  }
+}
+
 // Returns { columns: [original headers], rows: [{ header: value }], headerless }.
 // Headers keep their original case so they read well as variable keys later.
 // Detects XLSX by the ZIP magic, JSON by extension or a leading { / [, else CSV.
@@ -364,7 +380,7 @@ export async function parseContactFile(file, { pickHeader } = {}) {
 
   if (buffer[0] === 0x50 && buffer[1] === 0x4b) return fromMatrix(await parseXlsx(buffer))
 
-  const text = new TextDecoder().decode(buffer).replace(/^\uFEFF/, '')
+  const text = decodeText(buffer).replace(/^\uFEFF/, '')
   const head = text.trimStart()[0]
   if (name.endsWith('.json') || head === '{' || head === '[') {
     try {

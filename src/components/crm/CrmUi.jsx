@@ -4,6 +4,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Icon } from '../Icon'
 import { formatCount } from '../../lib/format'
+import { useEscape } from '../../lib/useEscape'
 import './crm.css'
 
 /* ── Small helpers ─────────────────────────────────────────────────────── */
@@ -20,26 +21,6 @@ function initials(name) {
   if (words.length === 0) return '?'
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase()
   return (words[0][0] + words[1][0]).toUpperCase()
-}
-
-/**
- * Runs `handler` on Escape while `active`. Layers that sit on top (a form
- * over a details panel, a popover) pass `onTop`: they hear the key first and
- * claim it, so one press closes one layer rather than all of them.
- */
-function useEscape(handler, active = true, onTop = false) {
-  const saved = useRef(handler)
-  useEffect(() => { saved.current = handler }, [handler])
-  useEffect(() => {
-    if (!active) return undefined
-    function onKey(event) {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      if (onTop) event.preventDefault()
-      saved.current?.(event)
-    }
-    document.addEventListener('keydown', onKey, onTop)
-    return () => document.removeEventListener('keydown', onKey, onTop)
-  }, [active, onTop])
 }
 
 /* ── Page frame ────────────────────────────────────────────────────────── */
@@ -190,6 +171,58 @@ export function SkeletonRows({ rows = 8, columns }) {
   ))
 }
 
+/**
+ * A column header that sorts: A to Z, then Z to A, then back to the list's own
+ * order. `sort` is { column, ascending }, or null for that own order.
+ */
+export function SortHeader({ column, sort, onSort, children, ...th }) {
+  const on = sort?.column === column
+  function next() {
+    if (!on) onSort({ column, ascending: true })
+    else onSort(sort.ascending ? { column, ascending: false } : null)
+  }
+  return (
+    <th {...th} aria-sort={on ? (sort.ascending ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" className={`crm-sort${on ? ' is-on' : ''}${on && sort.ascending ? ' is-up' : ''}`} onClick={next}>
+        {children}<Icon name="chevronDown" size={13} />
+      </button>
+    </th>
+  )
+}
+
+/** The tick box of one row, or of the whole page when `some` are ticked. */
+export function RowCheck({ checked, some = false, onChange, label }) {
+  const ref = useRef(null)
+  useEffect(() => { if (ref.current) ref.current.indeterminate = some && !checked }, [some, checked])
+  return (
+    // A click here ticks the row; it must not also open it.
+    <label className="crm-row-check" onClick={(event) => event.stopPropagation()}>
+      <input ref={ref} type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} aria-label={label} />
+    </label>
+  )
+}
+
+/** On or off, at once: for a setting that saves by itself. */
+export function Switch({ checked, onChange, label, disabled }) {
+  return (
+    <button type="button" role="switch" className="crm-switch" aria-checked={checked} aria-label={label} disabled={disabled}
+      onClick={(event) => { event.stopPropagation(); onChange(!checked) }}>
+      <span />
+    </button>
+  )
+}
+
+/** What can be done with the ticked rows. Takes the toolbar's place. */
+export function BulkBar({ count, noun, onClear, children }) {
+  return (
+    <div className="crm-bulk" role="region" aria-label={`Selected ${noun}s`}>
+      <strong>{formatCount(count)} {count === 1 ? noun : `${noun}s`} selected</strong>
+      <button type="button" className="crm-btn crm-btn--ghost crm-btn--sm" onClick={onClear}>Clear</button>
+      <div className="crm-bulk-actions">{children}</div>
+    </div>
+  )
+}
+
 /** One figure with its label, in a row of them: "Delivered 301". */
 export function MetricTile({ label, value, hint, tone }) {
   return (
@@ -244,12 +277,10 @@ export function DetailsPanel({ label, title, meta, monogram, actions, onClose, c
           <h2 className="crm-panel-title">{title}</h2>
           {meta && <div className="crm-panel-meta">{meta}</div>}
         </div>
-        <div className="crm-panel-actions">
-          {actions}
-          <button type="button" className="crm-icon-btn" onClick={onClose} aria-label="Close details" title="Close (Esc)">
-            <Icon name="close" size={18} />
-          </button>
-        </div>
+        {actions && <div className="crm-panel-actions">{actions}</div>}
+        <button type="button" className="crm-icon-btn crm-panel-close" onClick={onClose} aria-label="Close details" title="Close (Esc)">
+          <Icon name="close" size={18} />
+        </button>
       </div>
       <div className="crm-panel-body">{children}</div>
     </aside>
@@ -296,9 +327,10 @@ export function KeyValues({ items }) {
 
 /**
  * The modal every add/edit form sits in: a header, a scrolling body and a
- * footer that never scrolls away, so Save is always in reach.
+ * footer that never scrolls away, so Save is always in reach. `finished` once
+ * everything is saved and there is nothing left to cancel.
  */
-export function FormModal({ title, subtitle, wide, onClose, onSubmit, busy, submitDisabled, footerInfo, submitLabel, children, error, errorTitle }) {
+export function FormModal({ title, subtitle, wide, onClose, onSubmit, busy, busyLabel = 'Saving…', submitDisabled, footerInfo, footerActions, submitLabel, children, error, errorTitle, finished }) {
   const bodyRef = useRef(null)
   useEscape(() => { if (!busy) onClose() }, true, true)
 
@@ -341,10 +373,41 @@ export function FormModal({ title, subtitle, wide, onClose, onSubmit, busy, subm
         </div>
         <div className="crm-modal-foot">
           {footerInfo && <div className="crm-modal-foot-info">{footerInfo}</div>}
-          <button type="button" className="crm-btn crm-btn--secondary" onClick={onClose} disabled={busy}>Cancel</button>
-          <button type="submit" className="crm-btn crm-btn--primary" disabled={busy || submitDisabled}>{busy ? 'Saving…' : (submitLabel || 'Save')}</button>
+          {!finished && <button type="button" className="crm-btn crm-btn--secondary" onClick={onClose} disabled={busy}>Cancel</button>}
+          {footerActions}
+          <button type="submit" className="crm-btn crm-btn--primary" disabled={busy || submitDisabled}>{busy ? busyLabel : (submitLabel || 'Save')}</button>
         </div>
       </form>
+    </div>
+  )
+}
+
+/**
+ * A short question over the page. Focus starts on the way out, so Enter never
+ * confirms by accident. `children` explains; leave out `onConfirm` for a message
+ * that only closes.
+ */
+export function ConfirmDialog({ title, children, confirmLabel, cancelLabel = 'Cancel', danger, busy, busyLabel, error, onConfirm, onClose }) {
+  const cancelRef = useRef(null)
+  useEscape(() => { if (!busy) onClose() }, true, true)
+  useEffect(() => { cancelRef.current?.focus() }, [])
+  return (
+    <div className="crm-modal-backdrop crm-modal-backdrop--small" onMouseDown={() => { if (!busy) onClose() }}>
+      <div className="crm-modal crm-modal--small" onMouseDown={(event) => event.stopPropagation()} role="alertdialog" aria-modal="true" aria-label={title}>
+        <div className="crm-confirm">
+          <h2 className="crm-modal-title">{title}</h2>
+          {children && <div className="crm-confirm-copy">{children}</div>}
+          {error && <p className="crm-hint is-error" role="alert">{error}</p>}
+        </div>
+        <div className="crm-modal-foot">
+          <button ref={cancelRef} type="button" className="crm-btn crm-btn--secondary" onClick={onClose} disabled={busy}>{cancelLabel}</button>
+          {onConfirm && (
+            <button type="button" className={`crm-btn ${danger ? 'crm-btn--danger' : 'crm-btn--primary'}`} onClick={onConfirm} disabled={busy}>
+              {busy ? busyLabel || 'Working…' : confirmLabel}
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
@@ -399,9 +462,9 @@ export function Segmented({ value, options, onChange, label, block }) {
   )
 }
 
-export function CheckToggle({ checked, onChange, children }) {
+export function CheckToggle({ checked, onChange, children, disabled = false }) {
   return (
-    <button type="button" className="crm-check" aria-pressed={checked} onClick={() => onChange(!checked)}>
+    <button type="button" className="crm-check" aria-pressed={checked} disabled={disabled} onClick={() => onChange(!checked)}>
       <span className="crm-check-box">{checked && <Icon name="check" size={13} strokeWidth={2.6} />}</span>
       {children}
     </button>
@@ -454,7 +517,7 @@ export function ShareLink({ title, description, path }) {
   }
 
   return (
-    <div ref={ref} style={{ position: 'relative' }}>
+    <div ref={ref} className="crm-share">
       <button type="button" className="crm-btn crm-btn--secondary" onClick={() => { setOpen((value) => !value); setCopied(false) }} aria-expanded={open}>
         <Icon name="share" size={16} /> Share
       </button>

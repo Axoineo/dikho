@@ -57,3 +57,7 @@ Create a superseding ADR so the decision history remains understandable.
 - [0012: Native screens in the Android app, and hard minimum versions](0012-android-native-screens.md) (session ownership amended by 0013)
 - [0013: The Android app signs people in and owns the session](0013-native-sign-in.md)
 - [0014: Live Assist on phones shares pictures of Dikho's own screens](0014-live-assist-on-phones.md)
+- [0015: One ledger table with groups, as in HisabKitab](0015-ledgers-and-groups.md)
+- [0016: Sales and purchase orders worked out in the database, as in HisabKitab](0016-orders-like-hisabkitab.md)
+- [0017: Tax invoices in the books, editable with history, as in HisabKitab](0017-invoices-like-hisabkitab.md)
+- [0018: Estimates and quotes, billed by invoices, as in HisabKitab](0018-quotes-like-hisabkitab.md)

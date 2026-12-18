@@ -11,12 +11,15 @@ import {
 } from '../../lib/gst'
 import { statusTone, isIlikeTypeError } from '../../lib/status'
 import { writeRows } from '../../lib/writeRows'
+import { salesOrderLines } from '../../lib/salesOrderLines'
 import { Icon } from '../../components/Icon'
 import { SearchableSelect } from '../../components/SearchableSelect'
 import {
   PageHeader, SearchField, ResultCount, Pagination, StatusPill, Cell, RowChevron, SkeletonRows, EmptyState, Toast,
   FormModal, FormSection, Field, CheckToggle, Disclosure,
 } from '../../components/crm/CrmUi'
+import OrderNumber from '../numbering/OrderNumber'
+import { useOrderNumber } from '../numbering/useOrderNumber'
 import SalesOrderDetails from './SalesOrderDetails'
 import { useAccess } from '../../lib/access'
 import { getSettings, listOptions, listValues, preferredPageSize, useSettings } from '../../lib/settings'
@@ -197,6 +200,7 @@ function SalesOrderFormModal({ order, initial, session, facets, onClose, onSaved
   const [clients, setClients] = useState([])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const number = useOrderNumber({ document: 'sales_order', order: isEdit ? order : null, form })
 
   function nextKey() {
     keyRef.current += 1
@@ -224,11 +228,7 @@ function SalesOrderFormModal({ order, initial, session, facets, onClose, onSaved
 
     async function loadItems() {
       setItemsLoading(true)
-      const { data, error: fetchError } = await supabase
-        .from(SALES_ORDER_ITEM_TABLE)
-        .select('*')
-        .eq('sales_order_id', order.id)
-        .order('id', { ascending: true })
+      const { data, error: fetchError } = await salesOrderLines(supabase, order.id)
       if (cancelled) return
 
       if (fetchError) {
@@ -313,7 +313,7 @@ function SalesOrderFormModal({ order, initial, session, facets, onClose, onSaved
 
   function validate() {
     if (!form.company.trim()) return 'Choose the client this order belongs to.'
-    if (!form.order_number.trim()) return 'Enter an order number.'
+    if (number.problem()) return `Order number: ${number.problem()}`
     if (campaignInvalid) return 'The campaign end date must be on or after the campaign start date.'
     if (items.length === 0) return 'Add at least one order item.'
     const unnamed = items.findIndex((item) => !item.name.trim())
@@ -390,7 +390,7 @@ function SalesOrderFormModal({ order, initial, session, facets, onClose, onSaved
     setError('')
 
     try {
-      const payload = buildSalesOrderPayload(form, payloadTotals, session)
+      const payload = { ...buildSalesOrderPayload(form, payloadTotals, session), ...number.columns() }
 
       if (isEdit) {
         delete payload.created_by
@@ -464,9 +464,7 @@ function SalesOrderFormModal({ order, initial, session, facets, onClose, onSaved
               searchPlaceholder="Search clients…"
             />
           </div>
-          <Field label="Order number" htmlFor="so-order-number" required>
-            <input id="so-order-number" className="crm-input crm-mono-input" {...field('order_number')} />
-          </Field>
+          <OrderNumber number={number} document="sales_order" label="Order number" id="so-order-number" form={form} onType={(value) => update('order_number', value)} />
           <Field label="Order date" htmlFor="so-order-date">
             <input id="so-order-date" type="date" className="crm-input" {...field('order_date')} />
           </Field>
@@ -742,11 +740,7 @@ export default function SalesOrdersPage({ session }) {
       setItemsLoading(true)
       setItemsError('')
 
-      const { data, error: fetchError } = await supabase
-        .from(SALES_ORDER_ITEM_TABLE)
-        .select('*')
-        .eq('sales_order_id', orderId)
-        .order('id', { ascending: true })
+      const { data, error: fetchError } = await salesOrderLines(supabase, orderId)
       if (cancelled) return
 
       if (fetchError) {
@@ -814,7 +808,7 @@ export default function SalesOrdersPage({ session }) {
     }
 
     setRefresh((current) => ({ key: current.key + 1, silent: Boolean(saved?.id) }))
-    setNotice(wasEdit ? 'Sales order saved' : 'Sales order created')
+    setNotice(wasEdit ? 'Sales order saved' : `Sales order ${saved?.order_number || ''} created`.replace('  ', ' '))
   }
 
   const searchNarrowed = searchColumnsRef.current.length < SO_SEARCH_COLUMNS.length

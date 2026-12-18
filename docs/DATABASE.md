@@ -25,11 +25,17 @@ session. PostgreSQL RLS is therefore a primary security boundary.
 
 | Domain | Representative objects | Purpose |
 | --- | --- | --- |
-| CRM | `clients`, `vendors`, `vendor_addresses` | Client/vendor master records |
+| CRM | `clients`, `client_addresses`, `client_opening_bills`, `client_documents`, `vendors`, `vendor_addresses` | Client/vendor master records. The client's billing address in use is in `clients`; further billing addresses and all shipping addresses are in `client_addresses`. The dashboard saves and deletes clients through `save_client()` and `delete_clients()` (`20261217120000_client_details.sql`), which run as the caller |
+| Books | `ledger_groups`, `ledgers`, `vouchers`, `voucher_lines`, `voucher_history`, `books_lock` | Every account and the entries on it (`20261217180000_ledgers.sql`, ADR 0015). A client's or vendor's ledger takes its name, status and opening balance from that table on every write. Balances are signed: above zero is debit. A receipt has one bank or cash line coming in; other debit lines are what it adjusts on invoices, such as TDS. `save_voucher()`, `delete_vouchers()`, `set_books_lock()` and `ledger_balances()` run as their owner and check permissions themselves; the voucher tables are read-only to everyone else |
+| Items | `items`, `item_units`, `item_groups`, `item_prices`, `item_images` | What is bought and sold (`20261217210000_items.sql`). Goods or a service, up to two units with a conversion, GST, prices per unit, opening stock. 54 units and "Default Group" are built in and cannot be changed. `save_item()` runs as the caller and saves an item with its prices; `item_ledgers()` runs as its owner, checks `items.view` itself and gives only the names of income and expense ledgers. Order lines pick items |
+| Number series | `number_series` | How sales orders and purchase orders are numbered (`20261217230000_number_series.sql`): method, prefix, start number, suffix, one default for each kind. A trigger on `salesorder` gives out the number when an order is saved. `next_order_number()` shows the next one and reserves nothing. Each kind starts with a manual series, so numbers are typed as before until that is changed. Tax invoices and quotes are numbered the same way (`document = 'sales_invoice'`, ADR 0017; `document = 'quote'`, ADR 0018) |
 | Reference data | `media`, `sub_media`, `vendor_media` | Advertising categories |
 | Settings | `organization_settings`, `option_lists`, `staff_members.preferences` | Display formats, dropdown values and each person's preferences |
+| Orders, as in HisabKitab | `order_charges`, `order_files`, `order_settings`, new columns on `salesorder` and `salesorderdocument` | `20261218120000_orders.sql`, ADR 0016. `save_order()` works out every amount and writes the order, lines and charges at once; `get_order()`, `set_order_state()` (close, reopen, cancel) and `order_choices()` (company, settings, ledgers, banks) run as their owner and check permissions themselves. An order with a `layout` was made this way: Android may change its dates, stage and notes, not its money. Closed and cancelled orders do not change. Up to 10 files of 2 MB under Storage `order_files/<order id>/` |
 | Sales/procurement | `salesorders`, `salesorder`, `salesorderdocument`, `purchaseorders` | Orders and line items across schema generations. The app reads and writes sales **and** purchase orders in `salesorder` (a row with `vendor_address_id` is a purchase order, as the RLS policies assume) and their lines in `salesorderdocument`. `purchaseorders` is a flattened, all-text table from an older generation; nothing writes to it and the app no longer reads it. |
-| Finance | `organization_profiles`, `invoices`, `invoice_lines`, `payments`, `payment_allocations`, `invoice_sequences`, `document_events` | Invoice/payment lifecycle and audit events |
+| Tax invoices, as in HisabKitab | `sales_invoices`, `sales_invoice_lines`, `invoice_charges`, `invoice_files`, `invoice_history`, `invoice_settlements`; `vouchers.kind = 'sale'` and `vouchers.from_invoice_id`; `ledgers.system_key` | `20261219120000_invoices.sql`, ADR 0017. `save_invoice()` works out every amount (with line discounts), saves the invoice and posts its `sale` voucher at once, copying a changed invoice into `invoice_history` first; money received on the form becomes receipts that settle it. `save_receipt()` saves a receipt with the invoices it settles. `get_invoice()`, `invoice_choices()`, `open_invoices()`, `cancel_invoices()` and `delete_invoices()` run as their owner and check permissions themselves; the tables are read-only to everyone else. Output GST, cess and round off post to the ledgers with a `system_key`. Up to 10 files of 2 MB under Storage `invoice_files/<invoice id>/` |
+| Estimates and quotes, as in HisabKitab | `quotes`, `quote_lines`, `quote_charges`, `quote_files`; `sales_invoices.quote_id` and `sales_invoice_lines.quote_line_id` | `20261220120000_quotes.sql`, ADR 0018. Not in the books. `save_quote()` works out every amount and `valid_until`, keeping line ids so what invoices bill of a line stays with it; `get_quote()`, `quote_choices()`, `quote_progress()` (quantity, billed and invoices per quote), `set_quote_state()` (close, reopen, cancel) and `delete_quotes()` run as their owner and check permissions themselves. Triggers keep an invoice's quote for the same client and not closed or cancelled when linked. A quote that invoices were made from is closed, not cancelled or deleted. Up to 10 files of 2 MB under Storage `quote_files/<quote id>/` |
+| Finance (older) | `organization_profiles`, `invoices`, `invoice_lines`, `payments`, `payment_allocations`, `invoice_sequences`, `document_events` | The first invoice and payment tables. Empty in production on 2026-12-18 and no longer used by the app; `organization_profiles` still holds the company details |
 | Public intake | `cg_leads` and public-write RPCs | Corporate-gifting leads and vendor registration |
 | Login audit | `user_devices`, `login_events` | Per-user device and sign-in records |
 
@@ -198,9 +204,13 @@ logic should preserve:
 - order subtotal = sum of line taxable amounts;
 - order tax total = sum of line tax amounts;
 - order grand total = subtotal + tax total;
-- issued invoices and their lines are immutable except through explicit void or
-  correction workflows;
-- payment allocations may not exceed their payment or invoice balance.
+- a tax invoice changes only through `save_invoice()`, which keeps what it was in
+  `invoice_history` and stops at the books lock; a cancelled one keeps its
+  number and does not change again;
+- a tax invoice that is not cancelled has one `sale` voucher, which balances and
+  debits the client with the invoice total;
+- a receipt settles no more of a client's invoices than it credits them, and an
+  invoice is settled no more than its total (deferred constraint triggers).
 
 Security-definer financial functions must verify `auth.uid()` and any required
 organization/role before reading or mutating rows.
@@ -267,6 +277,7 @@ short-lived signed URLs. After `20261006160000_vendor_document_storage.sql`:
 | Staff, upload | only `vendors_documents/<existing vendor id>/<file>` (the dashboard's vendor form) |
 | Staff, update | nobody |
 | Staff, delete | only objects they uploaded themselves |
+| Staff, client documents | after `20261217120000_client_details.sql`: read `clients_documents/` with `clients.view`; upload only `clients_documents/<existing client id>/<file>` with `clients.create` or `.edit`; delete with `clients.edit` or `.delete`; nobody can overwrite |
 | Bucket | 10 MB per object; PDF, JPEG, PNG, WEBP only |
 
 Not yet done: per-role read scoping (waits for the permission matrix) and

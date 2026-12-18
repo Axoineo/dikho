@@ -180,7 +180,7 @@ export function useGstinLookup(gstin, { mapTaxpayer, onAutofill, debounceMs = 50
       attemptRef.current += 1
       setState({
         status: 'malformed',
-        message: 'That GSTIN does not look right — please check it for a typo.',
+        message: 'That GSTIN does not look right. Please check it for a typo.',
         taxpayer: null,
       })
       return undefined

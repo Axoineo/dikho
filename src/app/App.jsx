@@ -1,18 +1,38 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { nativeScreens, NativeHandoff } from '../lib/androidShell'
 import { useOutletContext } from 'react-router-dom'
+import { INVOICE } from '../lib/invoiceRecord'
+import { QUOTE } from '../lib/quoteRecord'
+import { PURCHASE, SALES } from '../lib/orderRecord'
 import { landingPath, canOpen, EMAIL_HUB_BUILD } from '../lib/access'
+import { VOUCHER_KINDS } from '../lib/voucherRecord'
 import { getSettings } from '../lib/settings'
 import AuthenticatedLayout from '../layouts/AuthenticatedLayout'
 import PublicLayout from '../layouts/PublicLayout'
 import { PlaceholderPage } from '../components/PlaceholderPage'
 import {
   ClientsPage,
+  ClientForm,
   LeadsPage,
   VendorsPage,
-  SalesOrdersPage,
+  VendorForm,
+  LedgersPage,
+  LedgerForm,
+  LedgerGroupsPage,
+  ItemsPage,
+  ItemForm,
+  ItemGroupsPage,
+  UnitsPage,
+  VouchersPage,
+  VoucherForm,
+  OrdersPage,
+  OrderFormPage,
+  OrderPrintPage,
   SalesOrderInvoicePage,
-  PurchaseOrdersPage,
+  InvoicesPage,
+  InvoiceFormPage,
+  QuotesPage,
+  QuoteFormPage,
   SettingsPage,
   UsersPage,
   UserProfilePage,
@@ -36,16 +56,6 @@ import {
 } from '../routes'
 
 /* ── Wrapper components that read outlet context ────────────────────────── */
-
-function SalesOrdersRoute() {
-  const { session } = useOutletContext()
-  return <SalesOrdersPage session={session} />
-}
-
-function PurchaseOrdersRoute() {
-  const { session } = useOutletContext()
-  return <PurchaseOrdersPage session={session} />
-}
 
 function SettingsRoute() {
   const { themeMode, onThemeChange } = useOutletContext()
@@ -81,13 +91,50 @@ export default function App() {
           <Route index element={<Landing />} />
           <Route path="/dashboard" element={<PlaceholderPage title="Dashboard" />} />
           <Route path="/clients" element={nativeScreens.has('clients') ? <NativeHandoff screen="clients" /> : <ClientsPage />} />
+          <Route path="/clients/new" element={<ClientForm />} />
+          <Route path="/clients/:id" element={<ClientForm />} />
           <Route path="/leads" element={nativeScreens.has('leads') ? <NativeHandoff screen="leads" /> : <LeadsPage />} />
           <Route path="/vendors" element={nativeScreens.has('vendors') ? <NativeHandoff screen="vendors" /> : <VendorsPage />} />
-          <Route path="/sales-orders" element={nativeScreens.has('sales-orders') ? <NativeHandoff screen="sales-orders" /> : <SalesOrdersRoute />} />
-          {/* One order's tax invoice PDF; the app's native Sales orders opens this. */}
+          <Route path="/vendors/new" element={<VendorForm />} />
+          <Route path="/vendors/:id" element={<VendorForm />} />
+          {[SALES, PURCHASE].map((kind) => (
+            <Route key={kind.path} path={kind.path}>
+              <Route index element={nativeScreens.has(kind.path.slice(1)) ? <NativeHandoff screen={kind.path.slice(1)} /> : <OrdersPage key={kind.path} kind={kind} />} />
+              <Route path="new" element={<OrderFormPage kind={kind} />} />
+              <Route path=":id" element={<OrderFormPage kind={kind} />} />
+              <Route path=":id/print" element={<OrderPrintPage kind={kind} />} />
+            </Route>
+          ))}
+          <Route path={INVOICE.path}>
+            <Route index element={<InvoicesPage />} />
+            <Route path="new" element={<InvoiceFormPage />} />
+            <Route path=":id" element={<InvoiceFormPage />} />
+            <Route path=":id/print" element={<OrderPrintPage kind={INVOICE} />} />
+          </Route>
+          <Route path={QUOTE.path}>
+            <Route index element={<QuotesPage />} />
+            <Route path="new" element={<QuoteFormPage />} />
+            <Route path=":id" element={<QuoteFormPage />} />
+            <Route path=":id/print" element={<OrderPrintPage kind={QUOTE} />} />
+          </Route>
+          {/* A sales order's tax invoice: its latest invoice, or a new one for it. */}
           <Route path="/sales-orders/:id/invoice" element={<SalesOrderInvoicePage />} />
-          <Route path="/purchase-orders" element={nativeScreens.has('purchase-orders') ? <NativeHandoff screen="purchase-orders" /> : <PurchaseOrdersRoute />} />
-          <Route path="/invoices" element={<PlaceholderPage title="Invoice Notification" />} />
+          <Route path="/items" element={<ItemsPage />} />
+          <Route path="/items/new" element={<ItemForm />} />
+          <Route path="/items/:id" element={<ItemForm />} />
+          <Route path="/item-groups" element={<ItemGroupsPage />} />
+          <Route path="/item-units" element={<UnitsPage />} />
+          <Route path="/ledgers" element={<LedgersPage />} />
+          <Route path="/ledgers/new" element={<LedgerForm />} />
+          <Route path="/ledgers/:id" element={<LedgerForm />} />
+          <Route path="/ledger-groups" element={<LedgerGroupsPage />} />
+          {Object.values(VOUCHER_KINDS).map((kind) => (
+            <Route key={kind.path} path={kind.path}>
+              <Route index element={<VouchersPage key={kind.path} kind={kind} />} />
+              <Route path="new" element={<VoucherForm kind={kind} />} />
+              <Route path=":id" element={<VoucherForm kind={kind} />} />
+            </Route>
+          ))}
           <Route path="/advance-payments" element={<PlaceholderPage title="Advance Payment Receipt" />} />
           <Route path="/payment-receipts" element={<PlaceholderPage title="Payment Receipt" />} />
           <Route path="/payment-requests" element={<PlaceholderPage title="Payment Request" />} />
