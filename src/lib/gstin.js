@@ -119,6 +119,33 @@ export function stateIsoFromGstin(raw) {
   return GST_STATE_ISO[gstStateCodeFromGstin(raw)] || ''
 }
 
+/**
+ * What kind of business holds a PAN: its 4th character says so. The GST
+ * directory's own words (`constitution`) are more exact when there are any: a
+ * company's PAN does not say private or public, nor a firm's whether it is an LLP.
+ */
+const PAN_ENTITY = {
+  P: 'Proprietorship', H: 'HUF', F: 'Partnership firm', C: 'Private limited company',
+  A: 'AOP', T: 'Trust',
+}
+const CONSTITUTION_ENTITY = [
+  [/limited liability partnership|\bllp\b/i, 'LLP'],
+  [/private limited/i, 'Private limited company'],
+  [/public limited/i, 'Public limited company'],
+  [/propriet/i, 'Proprietorship'],
+  [/hindu undivided|\bhuf\b/i, 'HUF'],
+  [/partnership/i, 'Partnership firm'],
+]
+
+export function entityTypeFrom({ pan, name, constitution } = {}) {
+  const stated = CONSTITUTION_ENTITY.find(([pattern]) => pattern.test(String(constitution ?? '')))
+  if (stated) return stated[1]
+  const clean = String(pan ?? '').toUpperCase()
+  if (!PAN_RE.test(clean)) return ''
+  if (clean[3] === 'F' && /\bllp\b/i.test(String(name ?? ''))) return 'LLP'
+  return PAN_ENTITY[clean[3]] || 'Others'
+}
+
 /* ── GSTN response → vendor form fields ─────────────────────────────────── */
 
 // GSTN returns dates as DD/MM/YYYY; <input type="date"> needs YYYY-MM-DD.
@@ -184,6 +211,29 @@ export function taxpayerToVendorFields(taxpayer, gstin) {
   }
 
   // Drop empty keys so merging never overwrites a good value with ''.
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== ''))
+}
+
+/**
+ * The same, for the client and vendor forms (src/lib/partyRecord.js). `state_code` is an
+ * ISO code the form turns into a state name, as above.
+ */
+export function taxpayerToPartyFields(taxpayer, gstin) {
+  if (!taxpayer) return {}
+  const address = taxpayer.address || {}
+  const pan = taxpayer.pan || panFromGstin(gstin)
+  const name = clean(taxpayer.legalName) || clean(taxpayer.tradeName)
+  const fields = {
+    company_name: name,
+    pan_number: pan,
+    entity_type: entityTypeFrom({ pan, name, constitution: taxpayer.constitution }),
+    gstin_date: isoDate(taxpayer.registrationDate),
+    registration: registrationType(taxpayer),
+    address_line1: clean(address.street),
+    city: clean(address.city) || clean(address.district),
+    pincode: clean(address.pincode),
+    state_code: stateIsoFromGstin(gstin),
+  }
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== ''))
 }
 

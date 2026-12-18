@@ -6,6 +6,7 @@ import { SearchableSelect } from '../../components/SearchableSelect'
 import { formatDateInput, formatDisplayDate, formatDateRange, formatRupees } from '../../lib/format'
 import { round2, toAmount } from '../../lib/money'
 import { campaignDays, todayIso } from '../../lib/dates'
+import { salesOrderLines } from '../../lib/salesOrderLines'
 import {
   ORDER_TYPE_OPTIONS, ORDER_STATUS_OPTIONS,
   GST_TYPE_OPTIONS, GST_RATES,
@@ -14,6 +15,8 @@ import {
 } from '../../lib/gst'
 import { statusTone, missingColumnFrom, notNullColumnFrom } from '../../lib/status'
 import { sessionActor } from '../sales-orders/salesOrderHelpers'
+import OrderNumber from '../numbering/OrderNumber'
+import { useOrderNumber } from '../numbering/useOrderNumber'
 import SalesOrderItemCard from '../sales-orders/SalesOrderItemCard'
 import { useAccess } from '../../lib/access'
 import { listValues, preferredPageSize, useSettings } from '../../lib/settings'
@@ -542,6 +545,7 @@ function PurchaseOrderFormModal({ order, initial, session, onClose, onSaved }) {
   const [itemsLoading, setItemsLoading] = useState(isEdit)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const number = useOrderNumber({ document: 'purchase_order', order: isEdit ? order : null, form })
 
   // Lookup data
   const [salesOrders, setSalesOrders] = useState([])
@@ -607,7 +611,7 @@ function PurchaseOrderFormModal({ order, initial, session, onClose, onSaved }) {
   useEffect(() => {
     if (!form.sales_order_id) { setSoItems([]); return }
     let cancelled = false
-    supabase.from(PO_ITEM_TABLE).select('*').eq('sales_order_id', Number(form.sales_order_id)).is('purchase_order_id', null).order('id', { ascending: true }).then(({ data }) => {
+    salesOrderLines(supabase, Number(form.sales_order_id)).then(({ data }) => {
       if (!cancelled) setSoItems(data || [])
     })
     return () => { cancelled = true }
@@ -729,7 +733,7 @@ function PurchaseOrderFormModal({ order, initial, session, onClose, onSaved }) {
   // In the order the form asks, so the first message is the first gap.
   function validate() {
     if (!form.sales_order_id) return 'Choose the sales order this purchase is for.'
-    if (!form.order_number.trim()) return 'Enter a PO number.'
+    if (number.problem()) return `PO number: ${number.problem()}`
     if (!form.vendor_name.trim() && !form.vendor_id) return 'Choose the vendor.'
     // vendor_address_id is what marks this salesorder row as a purchase
     // order. Saved without it, the PO would turn into a sales order.
@@ -791,7 +795,7 @@ function PurchaseOrderFormModal({ order, initial, session, onClose, onSaved }) {
     setError('')
 
     try {
-      const payload = buildPOHeaderPayload(form, payloadTotals, session)
+      const payload = { ...buildPOHeaderPayload(form, payloadTotals, session), ...number.columns() }
 
       if (isEdit) {
         delete payload.created_by
@@ -854,9 +858,7 @@ function PurchaseOrderFormModal({ order, initial, session, onClose, onSaved }) {
               searchPlaceholder="Search sales orders…"
             />
           </div>
-          <Field label="PO number" htmlFor="po-order-number" required>
-            <input id="po-order-number" className="crm-input crm-mono-input" {...field('order_number')} />
-          </Field>
+          <OrderNumber number={number} document="purchase_order" label="PO number" id="po-order-number" form={form} onType={(value) => update('order_number', value)} />
           <Field label="Client">
             <div className="crm-readout">{form.so_company || 'From the sales order'}</div>
           </Field>
@@ -1136,7 +1138,7 @@ export default function PurchaseOrdersPage({ session }) {
     }
     // Reload quietly so vendor, address and SO number come back joined.
     setRefresh((current) => ({ key: current.key + 1, silent: Boolean(saved?.id) }))
-    setNotice(wasEdit ? 'Purchase order saved' : 'Purchase order created')
+    setNotice(wasEdit ? 'Purchase order saved' : `Purchase order ${saved?.order_number || ''} created`.replace('  ', ' '))
   }
 
   const searchNarrowed = searchColumnsRef.current.length < PO_SEARCH_COLUMNS.length

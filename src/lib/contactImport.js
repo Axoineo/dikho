@@ -20,7 +20,7 @@ const WHATSAPP_TYPES = new Set(['MOBILE', 'FIXED_LINE_OR_MOBILE', 'PERSONAL_NUMB
 // Excel and pandas exports mangle long numbers: 9876543210.0, 9.19876543210E+11,
 // or 9.19877E+11 when the digits were rounded away on export. Returns the
 // digits, or { lost: true } when they cannot be recovered.
-function unmangleNumber(text) {
+export function unmangleNumber(text) {
   if (/^\d+\.0+$/.test(text)) return { text: text.replace(/\.0+$/, '') }
   const sci = text.match(/^(\d)(?:\.(\d+))?e\+?(\d{1,2})$/i)
   if (!sci) return { text }

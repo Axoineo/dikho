@@ -49,17 +49,22 @@ where listed.
 
 | Module | Permissions | Enforced in |
 | --- | --- | --- |
-| Clients | `clients.view/create/edit/delete` | RLS `clients` |
+| Clients | `clients.view/create/edit/delete/export` | RLS `clients`, `client_addresses`, `client_opening_bills`, `client_documents`; `save_client()`, `delete_clients()`; Storage `clients_documents/`. `export` only shows the Export button: the file holds what `clients.view` already lets the person read |
+| Ledgers | `ledgers.view/create/edit/delete`, `ledgers.balances` | RLS `ledger_groups`, `ledgers`; `ledger_balances()`. A client's or vendor's ledger follows `clients.*` or `vendors.*` instead. `balances` shows closing balances of the ledgers the person may open |
+| Items | `items.view/create/edit/delete/export` | RLS `items`, `item_units`, `item_groups`, `item_prices`, `item_images`; `save_item()`, `item_ledgers()`; Storage `items_images/`. `export` only shows the Export button, as for clients |
+| Payments, journals | `payments.view/record/edit/delete`, `journals.view/create/edit/delete` | RLS `vouchers`, `voucher_lines`, `voucher_history`; `save_voucher()`, `delete_vouchers()` |
+| Books lock | `books.lock` | `set_books_lock()`; written to the audit log |
 | Leads | `leads.view` | RLS `cg_leads`; API `/cg-leads` |
 | Vendors | `vendors.view/create/edit/delete/export` | RLS `vendors`, `vendor_addresses`, `vendor_media`; Storage `vendors_documents/` |
-| Sales Orders | `sales_orders.view/edit/delete` (scope `own` or `all`), `sales_orders.create` | RLS `salesorder` rows without `vendor_address_id`, and their items |
-| Purchase Orders | `purchase_orders.view/create/edit/delete` | RLS `salesorder` rows with `vendor_address_id`, and items with `purchase_order_id` |
-| Invoices | `invoices.view/create/issue` | RLS `invoices`, `invoice_lines`, `invoice_sequences`; `issue_invoice()` |
-| Payments | `payments.view/record` | RLS `payments`, `payment_allocations` |
+| Sales Orders | `sales_orders.view/edit/delete` (scope `own` or `all`), `sales_orders.create`, `sales_orders.export` | RLS `salesorder` rows without `vendor_address_id`, and their items; `save_order()`, `get_order()`, `set_order_state()`, `order_choices()`; Storage `order_files/`. Close, reopen and cancel need `edit` |
+| Purchase Orders | `purchase_orders.view/create/edit/delete/export` | The same for rows with `vendor_address_id`, and items with `purchase_order_id`. Templates that may add or edit orders also get `items.view`, to pick items; `export` (administrator, management, finance) only shows the Export button |
+| Invoices | `invoices.view/create/edit/delete/export` | RLS `sales_invoices`, `sales_invoice_lines`, `invoice_charges`, `invoice_history`, `invoice_settlements` (read only; written by functions); `save_invoice()`, `get_invoice()`, `invoice_choices()`, `cancel_invoices()` (needs `edit`), `delete_invoices()`; Storage `invoice_files/`. Seeing an invoice's `sale` voucher needs `view`. `invoices.issue` and the old `invoices`/`payments` tables are no longer used (ADR 0017) |
+| Estimates and quotes | `quotes.view/create/edit/delete/export` | RLS `quotes`, `quote_lines`, `quote_charges` (read only; written by functions), `quote_files`; `save_quote()`, `get_quote()` (also `invoices.create`, to bill a quote), `quote_choices()`, `quote_progress()`, `set_quote_state()` (needs `edit`), `delete_quotes()`; Storage `quote_files/`. The invoices made from a quote are listed only with `invoices.view` (ADR 0018) |
+| Settling invoices | `payments.record` or `payments.edit` | `open_invoices()`, `save_receipt()`; money received on the invoice form also needs `payments.record` (and `payments.edit`/`payments.delete` to change or remove it there) |
 | WhatsApp | `inbox.view/reply/delete/block`, `wa_contacts.view/import/delete`, `campaigns.view/send`, `wa_templates.view`, `whatsapp.maintain` | API routes; inbox Realtime channel needs `inbox.view` |
 | Email (not yet deployed) | `email_inbox.view`, `email_mailboxes.manage`, `email_campaigns.view/create/approve`, `email_templates.manage`, `email_consent.manage` | `em_*` functions behind `/api/email`; mailboxes also need membership (below) |
 | User Management | `users.view/create/edit/roles/permissions/suspend/sessions`, `templates.manage`, `departments.manage`, `audit_logs.view`, `live_assist.use` | `um_*` functions behind `/api/users` |
-| Settings | `settings.manage` | Company, Regional, and Lists and media: `update_organization_settings()`, `get_organization_profile()`, `update_organization_profile()`, `add_list_option()`, `set_list_option_hidden()`, `move_list_option()`, `save_media()`, `save_sub_media()` |
+| Settings | `settings.manage` | Company, Regional, and Lists and media: `update_organization_settings()`, `get_organization_profile()`, `update_organization_profile()`, `add_list_option()`, `set_list_option_hidden()`, `move_list_option()`, `save_media()`, `save_sub_media()`. Numbering: RLS `number_series`, written to the audit log; whoever may view or add a kind of order reads its series |
 | Developer | `developer_tools.access`, `feature_flags.view/manage` | developer access only |
 
 `inbox.delete` (Clear chat, Delete chat, delete one message) and `inbox.block`

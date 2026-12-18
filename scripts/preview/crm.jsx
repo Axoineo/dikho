@@ -7,7 +7,9 @@
 //   ?page=/settings/company   Settings (any section)
 //   &role=viewer   only *.view permissions, to check hidden Add/Edit and
 //                  that Organization settings stay out of reach
-//   &db=old        answer like a database without the settings migration
+//   &db=old        answer like a database without the settings migration, or
+//                  the client details one
+//   &gst=v2        the GST directory also returns an address
 //   &theme=dark    start in the dark theme
 //
 // Writes (insert, update, delete) change the in-memory tables, so add and edit
@@ -20,6 +22,14 @@ import '../../src/index.css'
 import '../../src/components/ContactDetails.css'
 import '../../src/tailwind.css'
 import { analyticsFixture, campaignFixture } from './whatsapp-analytics-fixture.js'
+import { clientsStandIn } from './clients-db.js'
+import { itemsStandIn } from './items-db.js'
+import { ledgersStandIn } from './ledgers-db.js'
+import { numbersStandIn } from './numbers-db.js'
+import { ordersStandIn } from './orders-db.js'
+import { invoicesStandIn } from './invoices-db.js'
+import { quotesStandIn } from './quotes-db.js'
+import { vendorsStandIn } from './vendors-db.js'
 
 /* ── Sample data (fictional) ────────────────────────────────────────────── */
 
@@ -142,6 +152,7 @@ for (let index = 0; index < 47; index += 1) {
     id,
     crm_reference_id: `CRM-2026-${String(index + 1).padStart(4, '0')}`,
     company: client.company_name,
+    client_id: client.id,
     order_client_fullname: client.contact_person,
     order_type: ['ATL', 'TTL', 'BTL'][index % 3],
     unique_id: `SO-U-${id}`,
@@ -500,6 +511,33 @@ function whatsappApiReply(url) {
 window.__crmDb = TABLES
 window.__settingsDb = { OPTION_LISTS, ORGANIZATION, PROFILE, MEMBER, preferences: () => PREFERENCES }
 
+/* ── Who is looking ─────────────────────────────────────────────────────── */
+
+const MODULES = ['clients', 'vendors', 'sales_orders', 'purchase_orders', 'invoices', 'quotes']
+const VIEW_ONLY = new URLSearchParams(window.location.search).get('role') === 'viewer'
+const permissions = {}
+for (const module of MODULES) {
+  for (const action of ['view', 'create', 'edit', 'delete', 'export']) {
+    permissions[`${module}.${action}`] = VIEW_ONLY && action !== 'view' ? 'none' : 'all'
+  }
+}
+for (const key of ['leads.view', 'users.view', 'inbox.view', 'campaigns.view', 'wa_contacts.view', 'wa_templates.view']) permissions[key] = 'all'
+for (const key of ['campaigns.send', 'wa_contacts.import', 'wa_contacts.delete', 'inbox.delete']) permissions[key] = VIEW_ONLY ? 'none' : 'all'
+for (const what of ['view', 'create', 'edit', 'delete', 'balances']) permissions[`ledgers.${what}`] = VIEW_ONLY && what !== 'view' ? 'none' : 'all'
+for (const what of ['view', 'create', 'edit', 'delete', 'export']) permissions[`items.${what}`] = VIEW_ONLY && what !== 'view' ? 'none' : 'all'
+for (const key of ['payments.view', 'journals.view']) permissions[key] = 'all'
+for (const key of ['payments.record', 'payments.edit', 'payments.delete', 'journals.create', 'journals.edit', 'journals.delete', 'books.lock']) permissions[key] = VIEW_ONLY ? 'none' : 'all'
+for (const key of ['settings.manage', 'clients.export', 'vendors.export']) permissions[key] = VIEW_ONLY ? 'none' : 'all'
+for (const key of ['users.create', 'users.edit', 'users.roles', 'users.permissions', 'users.suspend', 'users.sessions', 'audit_logs.view', 'templates.manage', 'departments.manage', 'live_assist.use']) permissions[key] = VIEW_ONLY ? 'none' : 'all'
+
+const clientsDb = clientsStandIn({
+  TABLES, can: (key) => permissions[key] === 'all', newId: () => (nextId += 1), reply, fail, old: DB_OLD,
+})
+const vendorsDb = vendorsStandIn({
+  TABLES, can: (key) => permissions[key] === 'all', newId: () => (nextId += 1), reply, fail, old: DB_OLD,
+})
+window.__crmFiles = clientsDb.files
+
 /* ── A small PostgREST stand-in ─────────────────────────────────────────── */
 
 const RESERVED = new Set(['select', 'order', 'offset', 'limit', 'or', 'on_conflict', 'columns'])
@@ -518,15 +556,15 @@ function compare(value, op, arg) {
     case 'eq': return text === arg
     case 'neq': return text !== arg
     case 'gt': return Number(value) > Number(arg)
-    case 'gte': return Number(value) >= Number(arg)
+    case 'gte': return Number.isNaN(Number(arg)) ? String(value) >= arg : Number(value) >= Number(arg)
     case 'lt': return Number(value) < Number(arg)
-    case 'lte': return Number(value) <= Number(arg)
+    case 'lte': return Number.isNaN(Number(arg)) ? String(value) <= arg : Number(value) <= Number(arg)
     case 'is': return arg === 'null' ? value == null : String(Boolean(value)) === arg
     case 'in': return arg.replace(/^\(|\)$/g, '').split(',').map((part) => part.replace(/^"|"$/g, '')).includes(text)
     case 'ilike': {
-      const needle = arg.replace(/\*/g, '%').toLowerCase()
-      const pattern = new RegExp(`^${needle.split('%').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`)
-      return text != null && pattern.test(text.toLowerCase())
+      const plain = (part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const pattern = arg.replace(/\*/g, '%').match(/\\.|[\s\S]/g)?.map((part) => (part === '%' ? '[\\s\\S]*' : part === '_' ? '[\\s\\S]' : plain(part.length > 1 ? part[1] : part))).join('') || ''
+      return text != null && new RegExp(`^${pattern}$`, 'i').test(text)
     }
     default: return true
   }
@@ -543,15 +581,17 @@ function test(row, column, expression) {
 function filterRows(rows, params) {
   let out = rows
   for (const [key, value] of params) {
-    if (RESERVED.has(key)) continue
+    if (RESERVED.has(key) || key.endsWith('.order')) continue
     out = out.filter((row) => test(row, key, value))
   }
   const or = params.get('or')
   if (or) {
-    const parts = or.replace(/^\(|\)$/g, '').split(',')
+    // Commas inside "quotes" belong to the value.
+    const parts = or.replace(/^\(|\)$/g, '').match(/(?:[^,"]|"(?:[^"\\]|\\.)*")+/g) || []
     out = out.filter((row) => parts.some((part) => {
-      const [column, ...rest] = part.split('.')
-      return test(row, column, rest.join('.'))
+      const [column, op, ...rest] = part.split('.')
+      const value = rest.join('.')
+      return test(row, column, `${op}.${value.startsWith('"') ? value.slice(1, -1).replace(/\\(.)/g, '$1') : value}`)
     }))
   }
   return out
@@ -578,10 +618,7 @@ function sortRows(rows, order) {
 function embed(table, rows, select) {
   if (!select) return rows
   return rows.map((row) => {
-    const copy = { ...row }
-    if (table === 'vendors' && select.includes('vendor_addresses')) {
-      copy.vendor_addresses = VENDOR_ADDRESSES.filter((item) => item.vendor_id === row.id)
-    }
+    const copy = table === 'clients' ? clientsDb.embed(row, select) : table === 'vendors' ? vendorsDb.embed(row, select) : { ...row }
     if (table === 'salesorder' && select.includes('vendor_addresses')) {
       const address = VENDOR_ADDRESSES.find((item) => item.id === row.vendor_address_id) || null
       copy.vendor_addresses = address && {
@@ -599,19 +636,57 @@ function reply(body, { status = 200, range } = {}) {
   return Promise.resolve(new Response(status === 204 ? null : JSON.stringify(body), { status, headers }))
 }
 
+const ledgersDb = ledgersStandIn({ TABLES, can: (key) => permissions[key] === 'all', newId: () => (nextId += 1), reply, fail, old: DB_OLD })
+const numbersDb = numbersStandIn({ TABLES, can: (key) => permissions[key] !== 'none' && permissions[key] !== undefined, newId: () => (nextId += 1), reply, fail, old: DB_OLD })
+const itemsDb = itemsStandIn({ TABLES, can: (key) => permissions[key] === 'all', newId: () => (nextId += 1), reply, fail, old: DB_OLD })
+const ordersDb = ordersStandIn({ TABLES, can: (key) => permissions[key] === 'all', newId: () => (nextId += 1), reply, fail, old: DB_OLD, numbers: numbersDb })
+const invoicesDb = invoicesStandIn({ TABLES, can: (key) => permissions[key] === 'all', newId: () => (nextId += 1), reply, fail, old: DB_OLD, numbers: numbersDb, ledgersDb })
+const quotesDb = quotesStandIn({ TABLES, can: (key) => permissions[key] === 'all', newId: () => (nextId += 1), reply, fail, old: DB_OLD, numbers: numbersDb, invoices: invoicesDb })
+
+const realFetch = window.fetch.bind(window)
 window.fetch = async (input, init = {}) => {
+  if (window.__crmOffline) throw new TypeError('Failed to fetch')
   const url = new URL(typeof input === 'string' ? input : input.url, window.location.href)
+  // The PDF fonts are the app's own files.
+  if (url.origin === window.location.origin && url.pathname.startsWith('/Temps/')) return realFetch(input, init)
   const method = (init.method || (typeof input === 'object' && input.method) || 'GET').toUpperCase()
   const headers = new Headers(init.headers || (typeof input === 'object' ? input.headers : undefined))
   const single = (headers.get('accept') || '').includes('vnd.pgrst.object')
   const table = url.pathname.split('/').pop()
+  const notYet = ledgersDb.before(table) || itemsDb.before(table) || numbersDb.before(table) || ordersDb.before(table) || invoicesDb.before(table) || quotesDb.before(table)
   const rows = TABLES[table]
 
   const params = url.searchParams
+  if (url.pathname.includes('/storage/v1/object/')) return clientsDb.storage(url, method, init.body)
+  const gstin = /\/api\/gstn\/([^/]+)$/.exec(url.pathname)
+  if (gstin) return clientsDb.gstn(gstin[1], PARAMS.get('gst') === 'v2')
+  if (notYet) return notYet
   const body = init.body ? JSON.parse(init.body) : null
 
   if (url.pathname.includes('/rest/v1/rpc/')) {
+    if (table === 'save_client' || table === 'delete_clients') return clientsDb.rpc(table, body)
+    if (table === 'save_vendor' || table === 'delete_vendors') return vendorsDb.rpc(table, body)
+    if (table === 'ledger_balances') {
+      // Only the ledger asked for, when one is.
+      const answer = await ledgersDb.balances(params, body)
+      const wanted = params.get('ledger_id')
+      return wanted && answer.ok ? reply((await answer.json()).filter((row) => `eq.${row.ledger_id}` === wanted)) : answer
+    }
+    if (ordersDb.rpc[table]) return ordersDb.rpc[table](body)
+    if (invoicesDb.rpc[table]) return invoicesDb.rpc[table](body)
+    if (quotesDb.rpc[table]) return quotesDb.rpc[table](body)
+    if (table === 'next_order_number') return numbersDb.next(body)
+    if (table === 'item_ledgers') return itemsDb.rpc.item_ledgers(params)
+    if (table === 'save_item') return itemsDb.rpc.save_item(body)
+    if (ledgersDb.rpc[table]) return ledgersDb.rpc[table](body)
     return settingsRpc(table, body || {}) ?? reply(null)
+  }
+  if (DB_OLD && [...clientsDb.children, ...vendorsDb.children].includes(table)) return fail(404, 'PGRST205', `Could not find the table 'public.${table}' in the schema cache`)
+  if (DB_OLD && table === 'clients' && params.get('select')?.includes('client_')) return fail(400, 'PGRST200', "Could not find a relationship between 'clients' and 'client_addresses' in the schema cache")
+  if (DB_OLD && table === 'vendors' && /vendor_(dispatch|opening|documents)/.test(params.get('select'))) return fail(400, 'PGRST200', "Could not find a relationship between 'vendors' and 'vendor_documents' in the schema cache")
+  if (url.hostname === 'api.postalpincode.in') {
+    const place = CITIES.find((item) => url.pathname.endsWith(item.pincode))
+    return reply([{ PostOffice: place ? [{ Name: place.city, District: place.city }] : null }])
   }
   if (url.pathname.endsWith('/api/cg-leads/whatsapp-status')) {
     return reply({ success: true, data: { statuses: LEAD_WA } })
@@ -641,6 +716,13 @@ window.fetch = async (input, init = {}) => {
     return reply([])
   }
 
+  const nothing = () => fail(406, 'PGRST116', 'JSON object requested, multiple (or no) rows returned')
+  const touched = method === 'POST' || method === 'GET' || method === 'HEAD' ? [] : filterRows(rows, params)
+  const ruled = method === 'GET' || method === 'HEAD' ? null : quotesDb.write(table, method, touched, body) || invoicesDb.write(table, method, touched, body) || ordersDb.write(table, method, touched, body) || numbersDb.write(table, method, touched, body) || ledgersDb.write(table, method, touched, body) || itemsDb.write(table, method, touched, body) || clientsDb.write(table, method, touched, body) || vendorsDb.write(table, method, touched, body)
+  if (ruled) {
+    const answer = await ruled
+    return single && answer.ok && !(await answer.clone().json()).length ? nothing() : answer
+  }
   if (method === 'POST') {
     const created = (Array.isArray(body) ? body : [body]).map((row) => ({ ...row, id: row.id ?? (nextId += 1) }))
     rows.unshift(...created)
@@ -648,12 +730,12 @@ window.fetch = async (input, init = {}) => {
     return reply(single ? result[0] : result, { status: 201 })
   }
 
-  const matched = filterRows(rows, params)
+  const matched = filterRows(table === 'vendors' ? vendorsDb.inPlace(rows, params, test) : rows, params)
 
   if (method === 'PATCH') {
     matched.forEach((row) => Object.assign(row, body))
     const result = embed(table, matched, params.get('select'))
-    return reply(single ? (result[0] ?? null) : result)
+    return single && !result.length ? nothing() : reply(single ? result[0] : result)
   }
 
   if (method === 'DELETE') {
@@ -664,9 +746,10 @@ window.fetch = async (input, init = {}) => {
   const sorted = sortRows(matched, params.get('order'))
   const offset = Number(params.get('offset') || 0)
   const limit = Number(params.get('limit') || 1000)
-  const page = embed(table, sorted.slice(offset, offset + limit), params.get('select'))
+  const page = invoicesDb.read(table, itemsDb.read(table, ledgersDb.read(table, embed(table, sorted.slice(offset, offset + limit), params.get('select')))), params.get('select'))
   const range = `${offset}-${offset + Math.max(page.length - 1, 0)}/${sorted.length}`
-  return reply(single ? (page[0] ?? null) : page, { range })
+  if (method === 'HEAD') return reply(null, { status: 204, range })
+  return single && !page.length ? nothing() : reply(single ? page[0] : page, { range })
 }
 
 // No realtime connections from a preview.
@@ -683,9 +766,30 @@ window.WebSocket = class {
 const { AccessContext } = await import('../../src/lib/access.js')
 const { MobileTopBar, Sidebar } = await import('../../src/components/Sidebar.jsx')
 const { default: ClientsPage } = await import('../../src/features/clients/ClientsPage.jsx')
+const { default: ClientForm } = await import('../../src/features/clients/ClientForm.jsx')
+const { default: VendorForm } = await import('../../src/features/vendors/VendorForm.jsx')
 const { default: VendorsPage } = await import('../../src/features/vendors/VendorsPage.jsx')
-const { default: SalesOrdersPage } = await import('../../src/features/sales-orders/SalesOrdersPage.jsx')
-const { default: PurchaseOrdersPage } = await import('../../src/features/purchase-orders/PurchaseOrdersPage.jsx')
+const { default: LedgersPage } = await import('../../src/features/ledgers/LedgersPage.jsx')
+const { default: LedgerForm } = await import('../../src/features/ledgers/LedgerForm.jsx')
+const { default: LedgerGroupsPage } = await import('../../src/features/ledgers/GroupsPage.jsx')
+const { default: ItemsPage } = await import('../../src/features/items/ItemsPage.jsx')
+const { default: ItemForm } = await import('../../src/features/items/ItemForm.jsx')
+const { default: ItemGroupsPage } = await import('../../src/features/items/ItemGroupsPage.jsx')
+const { default: UnitsPage } = await import('../../src/features/items/UnitsPage.jsx')
+const { default: VouchersPage } = await import('../../src/features/vouchers/VouchersPage.jsx')
+const { default: VoucherForm } = await import('../../src/features/vouchers/VoucherForm.jsx')
+const { VOUCHER_KINDS } = await import('../../src/lib/voucherRecord.js')
+const { default: OrdersPage } = await import('../../src/features/orders/OrdersPage.jsx')
+const { default: OrderFormPage } = await import('../../src/features/orders/OrderFormPage.jsx')
+const { default: OrderPrintPage } = await import('../../src/features/orders/OrderPrintPage.jsx')
+const { SALES: SALES_KIND, PURCHASE: PURCHASE_KIND } = await import('../../src/lib/orderRecord.js')
+const { INVOICE: INVOICE_KIND } = await import('../../src/lib/invoiceRecord.js')
+const { default: InvoicesPage } = await import('../../src/features/invoices/InvoicesPage.jsx')
+const { default: InvoiceFormPage } = await import('../../src/features/invoices/InvoiceFormPage.jsx')
+const { default: SalesOrderInvoicePage } = await import('../../src/features/sales-orders/SalesOrderInvoicePage.jsx')
+const { default: QuotesPage } = await import('../../src/features/quotes/QuotesPage.jsx')
+const { default: QuoteFormPage } = await import('../../src/features/quotes/QuoteFormPage.jsx')
+const { QUOTE: QUOTE_KIND } = await import('../../src/lib/quoteRecord.js')
 const { default: LeadsPage } = await import('../../src/features/leads/LeadsPage.jsx')
 const { default: UsersPage } = await import('../../src/features/users/UsersPage.jsx')
 const { default: UserProfilePage } = await import('../../src/features/users/UserProfilePage.jsx')
@@ -732,19 +836,6 @@ const { loadSettings } = await import('../../src/lib/settings.js')
 // AuthenticatedLayout does this once access is granted.
 loadSettings()
 
-const MODULES = ['clients', 'vendors', 'sales_orders', 'purchase_orders']
-const VIEW_ONLY = new URLSearchParams(window.location.search).get('role') === 'viewer'
-const permissions = {}
-for (const module of MODULES) {
-  for (const action of ['view', 'create', 'edit', 'delete']) {
-    permissions[`${module}.${action}`] = VIEW_ONLY && action !== 'view' ? 'none' : 'all'
-  }
-}
-for (const key of ['leads.view', 'users.view', 'inbox.view', 'campaigns.view', 'wa_contacts.view', 'wa_templates.view']) permissions[key] = 'all'
-for (const key of ['campaigns.send', 'wa_contacts.import', 'wa_contacts.delete', 'inbox.delete']) permissions[key] = VIEW_ONLY ? 'none' : 'all'
-permissions['settings.manage'] = VIEW_ONLY ? 'none' : 'all'
-for (const key of ['users.create', 'users.edit', 'users.roles', 'users.permissions', 'users.suspend', 'users.sessions', 'audit_logs.view', 'templates.manage', 'departments.manage', 'live_assist.use']) permissions[key] = VIEW_ONLY ? 'none' : 'all'
-
 const ACCESS = {
   status: 'active', user_id: 'preview-user', full_name: 'Priya Sharma',
   system_role: 'admin', developer_level: null, theme: 'system', permissions,
@@ -771,9 +862,40 @@ export function Shell() {
         <main className="workspace">
           <Routes>
             <Route path="/clients" element={<ClientsPage />} />
+            <Route path="/clients/new" element={<ClientForm />} />
+            <Route path="/clients/:id" element={<ClientForm />} />
             <Route path="/vendors" element={<VendorsPage />} />
-            <Route path="/sales-orders" element={<SalesOrdersPage session={SESSION} />} />
-            <Route path="/purchase-orders" element={<PurchaseOrdersPage session={SESSION} />} />
+            <Route path="/vendors/new" element={<VendorForm />} />
+            <Route path="/vendors/:id" element={<VendorForm />} />
+            {[SALES_KIND, PURCHASE_KIND].flatMap((kind) => [
+              <Route key={kind.path} path={kind.path} element={<OrdersPage key={kind.path} kind={kind} />} />,
+              <Route key={`${kind.path}/new`} path={`${kind.path}/new`} element={<OrderFormPage kind={kind} />} />,
+              <Route key={`${kind.path}/:id`} path={`${kind.path}/:id`} element={<OrderFormPage kind={kind} />} />,
+              <Route key={`${kind.path}/:id/print`} path={`${kind.path}/:id/print`} element={<OrderPrintPage kind={kind} />} />,
+            ])}
+            <Route path="/invoices" element={<InvoicesPage />} />
+            <Route path="/invoices/new" element={<InvoiceFormPage />} />
+            <Route path="/invoices/:id" element={<InvoiceFormPage />} />
+            <Route path="/invoices/:id/print" element={<OrderPrintPage kind={INVOICE_KIND} />} />
+            <Route path="/sales-orders/:id/invoice" element={<SalesOrderInvoicePage />} />
+            <Route path="/quotes" element={<QuotesPage />} />
+            <Route path="/quotes/new" element={<QuoteFormPage />} />
+            <Route path="/quotes/:id" element={<QuoteFormPage />} />
+            <Route path="/quotes/:id/print" element={<OrderPrintPage kind={QUOTE_KIND} />} />
+            <Route path="/items" element={<ItemsPage />} />
+            <Route path="/items/new" element={<ItemForm />} />
+            <Route path="/items/:id" element={<ItemForm />} />
+            <Route path="/item-groups" element={<ItemGroupsPage />} />
+            <Route path="/item-units" element={<UnitsPage />} />
+            <Route path="/ledgers" element={<LedgersPage />} />
+            <Route path="/ledgers/new" element={<LedgerForm />} />
+            <Route path="/ledgers/:id" element={<LedgerForm />} />
+            <Route path="/ledger-groups" element={<LedgerGroupsPage />} />
+            {Object.values(VOUCHER_KINDS).flatMap((kind) => [
+              <Route key={kind.path} path={kind.path} element={<VouchersPage key={kind.path} kind={kind} />} />,
+              <Route key={`${kind.path}/new`} path={`${kind.path}/new`} element={<VoucherForm kind={kind} />} />,
+              <Route key={`${kind.path}/:id`} path={`${kind.path}/:id`} element={<VoucherForm kind={kind} />} />,
+            ])}
             <Route path="/leads" element={<LeadsPage />} />
             <Route path="/users" element={<UsersPage />} />
             <Route path="/users/:userId" element={<UserProfilePage />} />

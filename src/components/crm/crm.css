@@ -31,6 +31,7 @@
   --crm-input-bg: #ffffff;
   --crm-strong: #111418;                     /* titles and key figures    */
   --crm-placeholder: #6f7580;                /* 4.7:1 on white            */
+  --crm-switch-off: #858c97;                 /* 3.4:1 on white            */
   --crm-ring: rgba(24, 84, 148, 0.16);
   --crm-success-ink: #23704a;
   --crm-success-bg: #e8f5ee;
@@ -54,6 +55,7 @@
   --crm-input-bg: #17181a;
   --crm-strong: #f2f4f7;
   --crm-placeholder: #858c98;                /* 4.6:1 on the input fill   */
+  --crm-switch-off: #70757f;
   --crm-ring: rgba(143, 194, 240, 0.28);
   --crm-success-ink: #6fd3a0;
   --crm-success-bg: rgba(74, 143, 106, 0.18);
@@ -138,6 +140,9 @@
   color: var(--text);
 }
 .crm-btn--secondary:hover:not(:disabled) { background: var(--crm-subtle); }
+/* Only to confirm deleting (docs/DESIGN.md). White on it is 5.8:1. */
+.crm-btn--danger { background: #b23b43; color: #fff; }
+.crm-btn--danger:hover:not(:disabled) { background: #9c323a; }
 .crm-btn--ghost { background: transparent; color: var(--muted); }
 .crm-btn--ghost:hover:not(:disabled) { background: var(--crm-subtle); color: var(--text); }
 .crm-btn--sm { height: 28px; padding: 0 10px; font-size: var(--crm-text-sm); }
@@ -413,6 +418,84 @@ a.crm-link:hover { color: var(--brand-ink); text-decoration: underline; }
 }
 .crm-swatch { display: inline-block; width: 8px; height: 8px; flex: none; border-radius: 50%; }
 
+/* A header that sorts: the arrow shows on the sorted column, and on hover. */
+.crm-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  height: 24px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.crm-sort:hover { background: var(--crm-subtle); color: var(--text); }
+.crm-sort svg { flex: none; opacity: 0; transition: opacity 0.12s ease, transform 0.15s ease; }
+.crm-sort:hover svg,
+.crm-sort:focus-visible svg { opacity: 0.55; }
+.crm-sort.is-on { color: var(--crm-strong); font-weight: 500; }
+.crm-sort.is-on svg { opacity: 1; }
+.crm-sort.is-up svg { transform: rotate(180deg); }
+.crm-num .crm-sort { margin-right: -6px; margin-left: 0; }
+
+/* Row tick box: the whole cell is the target, not the 16px square. */
+.crm-table .crm-col-check { width: 40px; padding: 0; }
+.crm-row-check { display: grid; place-items: center; width: 40px; height: 100%; min-height: 36px; cursor: pointer; }
+.crm-row-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--brand-blue); cursor: pointer; }
+.crm-row.is-checked td { background: var(--crm-selected); }
+
+.crm-switch {
+  position: relative;
+  display: inline-block;
+  width: 32px;
+  height: 18px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--crm-switch-off);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.crm-switch > span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s ease;
+}
+.crm-switch[aria-checked="true"] { background: #2f7f58; }
+.crm-switch[aria-checked="true"] > span { transform: translateX(14px); }
+.crm-switch:disabled { opacity: 0.5; cursor: default; }
+/* A finger needs more than 18px; the extra is invisible. */
+.crm-switch::after { content: ""; position: absolute; inset: -11px -6px; }
+/* Edit and delete in a row; where there are none, the chevron says it opens. */
+.crm-table .crm-col-acts { width: 84px; padding-left: 4px; padding-right: 10px; }
+.crm-row-acts { display: flex; align-items: center; justify-content: flex-end; }
+.crm-row-acts .crm-icon-btn ~ .crm-row-chevron { display: none; }
+.crm-status-cell { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: var(--crm-text-sm); }
+
+/* Actions for the ticked rows, in the toolbar's place. */
+.crm-bulk {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 32px;
+  color: var(--text);
+  font-size: var(--crm-text-md);
+}
+.crm-bulk strong { font-weight: 500; }
+.crm-bulk-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+
 /* Empty and loading states inside the table. */
 .crm-empty {
   padding: 44px 24px;
@@ -527,7 +610,8 @@ a.crm-link:hover { color: var(--brand-ink); text-decoration: underline; }
   overflow-wrap: anywhere;
 }
 .crm-panel-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; color: var(--muted); font-size: var(--crm-text-sm); }
-.crm-panel-actions { display: flex; align-items: center; gap: 4px; margin: -2px -4px 0 0; }
+.crm-panel-actions { display: flex; align-items: center; gap: 4px; margin: -2px -8px 0 0; }
+.crm-panel-close { margin: -2px -4px 0 0; }
 .crm-panel-body { flex: 1; overflow-y: auto; padding: 2px 16px 20px; background: var(--page); }
 
 .crm-section { padding: 14px 0 0; }
@@ -612,6 +696,7 @@ a.crm-link:hover { color: var(--brand-ink); text-decoration: underline; }
 
 /* ── Popover (share link) ─────────────────────────────────────────────── */
 
+.crm-share { position: relative; }
 .crm-popover {
   position: absolute;
   top: calc(100% + 8px);
@@ -658,6 +743,13 @@ a.crm-link:hover { color: var(--brand-ink); text-decoration: underline; }
   animation: crm-rise-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .crm-modal--wide { width: min(980px, 100%); }
+/* A question, over the page or over a form. */
+.crm-modal--small { width: min(440px, 100%); }
+.crm-modal-backdrop--small { z-index: 70; }
+.crm-confirm { padding: 18px 20px 16px; overflow-y: auto; }
+.crm-confirm-copy { margin-top: 8px; color: var(--text); font-size: var(--crm-text-md); line-height: 1.5; }
+.crm-confirm-copy p { margin: 0 0 8px; }
+.crm-confirm-copy ul { margin: 0 0 8px; padding-left: 18px; }
 @keyframes crm-rise-in { from { opacity: 0; transform: translateY(10px) scale(0.985); } }
 .crm-modal-head {
   display: flex;
@@ -716,6 +808,7 @@ a.crm-link:hover { color: var(--brand-ink); text-decoration: underline; }
 .crm-hint { display: block; margin-top: 4px; color: var(--muted); font-size: var(--crm-text-xs); line-height: 1.4; }
 .crm-hint.is-error { color: var(--crm-danger-ink); }
 .crm-hint.is-ok { color: var(--crm-success-ink); }
+.crm-hint.is-warn { color: var(--crm-warn-ink); }
 
 .crm-input,
 .crm-select,
@@ -882,8 +975,8 @@ a.crm-link:hover { color: var(--brand-ink); text-decoration: underline; }
 .crm-form-error strong { display: block; font-weight: 500; }
 
 /* The searchable dropdown component, matched to these inputs. */
-.crm-modal .search-select-wrap { position: relative; min-width: 0; }
-.crm-modal .search-select-wrap > label {
+:is(.crm-modal, .crm-sheet) .search-select-wrap { position: relative; min-width: 0; }
+:is(.crm-modal, .crm-sheet) .search-select-wrap > label {
   display: block;
   margin-bottom: 4px;
   color: var(--muted);
@@ -892,7 +985,7 @@ a.crm-link:hover { color: var(--brand-ink); text-decoration: underline; }
   letter-spacing: 0;
   text-transform: none;
 }
-.crm-modal .search-select-trigger {
+:is(.crm-modal, .crm-sheet) .search-select-trigger {
   width: 100%;
   height: 34px;
   padding: 0 10px;
@@ -902,12 +995,15 @@ a.crm-link:hover { color: var(--brand-ink); text-decoration: underline; }
   color: var(--text);
   font-size: var(--crm-text-md);
 }
-.crm-modal .search-select-trigger:disabled { background: var(--crm-subtle); color: var(--muted); }
-.crm-modal .search-select-wrap.is-open .search-select-trigger,
-.crm-modal .search-select-trigger:focus { border-color: var(--brand-blue); box-shadow: 0 0 0 3px var(--crm-ring); outline: 0; }
-.crm-modal .search-select-wrap.has-error .search-select-trigger { border-color: var(--crm-danger-ink); }
-.crm-modal .search-select-placeholder { color: var(--crm-placeholder); }
-.crm-modal .search-select-wrap .pvf-field-error { margin-top: 6px; color: var(--crm-danger-ink); font-size: var(--crm-text-xs); }
+:is(.crm-modal, .crm-sheet) .search-select-trigger:disabled { background: var(--crm-subtle); color: var(--muted); }
+:is(.crm-modal, .crm-sheet) .search-select-wrap.is-open .search-select-trigger,
+:is(.crm-modal, .crm-sheet) .search-select-trigger:focus { border-color: var(--brand-blue); box-shadow: 0 0 0 3px var(--crm-ring); outline: 0; }
+:is(.crm-modal, .crm-sheet) .search-select-wrap.has-error .search-select-trigger { border-color: var(--crm-danger-ink); }
+:is(.crm-modal, .crm-sheet) .search-select-empty { color: var(--muted); }
+:is(.crm-modal, .crm-sheet) .search-select-placeholder { color: var(--crm-placeholder); }
+.crm-page .search-select-search input::placeholder,
+:is(.crm-modal, .crm-sheet) .search-select-search input::placeholder { color: var(--crm-placeholder); }
+:is(.crm-modal, .crm-sheet) .search-select-wrap .pvf-field-error { margin-top: 6px; color: var(--crm-danger-ink); font-size: var(--crm-text-xs); }
 
 /* Line items inside an order form. */
 .crm-items { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
@@ -982,6 +1078,42 @@ a.crm-link:hover { color: var(--brand-ink); text-decoration: underline; }
 .crm-drop-main { flex: 1; min-width: 0; }
 .crm-drop-title { overflow: hidden; color: var(--crm-strong); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .crm-drop-copy { margin-top: 2px; color: var(--muted); font-size: var(--crm-text-sm); }
+
+/* Further addresses: one line until opened. */
+.crm-address-head { flex: 1; min-width: 0; }
+.crm-address-head .crm-item-title { display: block; }
+.crm-address-line { display: block; overflow: hidden; margin-top: 1px; color: var(--muted); font-size: var(--crm-text-sm); text-overflow: ellipsis; white-space: nowrap; }
+.crm-item-head:last-child { border-bottom: 0; }
+.crm-address-head ~ [aria-expanded="true"] svg { transform: rotate(180deg); }
+.crm-radio { display: grid; place-items: center; width: 26px; height: 30px; margin: 0 -4px 0 -6px; flex: none; cursor: pointer; }
+.crm-radio input { width: 16px; height: 16px; margin: 0; accent-color: var(--brand-blue); cursor: pointer; }
+
+.crm-form-add { margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+/* Fields that wait while something runs (fieldset disabled). */
+.crm-lock { min-width: 0; margin: 0; padding: 0; border: 0; }
+
+/* An opening balance, one bill a row; its labels stand once, above the first. */
+.crm-bills { margin-bottom: 12px; }
+.crm-bill {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 128px 128px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 30px;
+  gap: 8px;
+  align-items: start;
+  margin-bottom: 8px;
+}
+.crm-bill .crm-input,
+.crm-bill .crm-select { padding-left: 8px; padding-right: 6px; }
+.crm-bill .crm-select { padding-right: 26px; background-position: right 7px center; }
+.crm-bill .crm-readout { overflow: hidden; padding: 0 8px; }
+.crm-bill > .crm-icon-btn { margin-top: 2px; }
+.crm-bill:first-child > .crm-icon-btn { margin-top: 22px; }
+.crm-bill:not(:first-child) .crm-field > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.crm-bills-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; color: var(--muted); font-size: var(--crm-text-md); }
+.crm-bills-foot strong { margin-left: 6px; color: var(--crm-strong); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* Documents in a form: files first, then the place to add more. */
+.crm-form-section .crm-file { margin-top: 0; margin-bottom: 8px; }
+.crm-drop--after { margin-bottom: 12px; }
 
 /* ── Toast ────────────────────────────────────────────────────────────── */
 
@@ -1063,6 +1195,14 @@ a.crm-link:hover { color: var(--brand-ink); text-decoration: underline; }
   .crm-hide-lg { display: none; }
 }
 
+/* Too narrow for a bill in one row: two rows of four, each with its labels. */
+@media (max-width: 940px) {
+  .crm-bill { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: var(--crm-radius-md); }
+  .crm-bill:not(:first-child) .crm-field > label { position: static; width: auto; height: auto; clip-path: none; }
+  .crm-bill > .crm-icon-btn,
+  .crm-bill:first-child > .crm-icon-btn { margin-top: 22px; }
+}
+
 @media (max-width: 760px) {
   .crm-page { gap: 16px; padding: 4px 0 8px; }
   .crm-title { font-size: 1.125rem; }
@@ -1079,7 +1219,17 @@ a.crm-link:hover { color: var(--brand-ink); text-decoration: underline; }
   .crm-table { min-width: 0; }
   /* Fixed layout hands space freed by hidden columns to the auto column, so
      the name column takes it instead of the status pill. */
-  .crm-table th:first-child { width: auto !important; }
+  .crm-table th:first-child,
+  .crm-table th.crm-col-name { width: auto !important; }
+  .crm-table .crm-col-acts { width: 36px; }
+  .crm-table:has(.crm-row-acts.is-always) .crm-col-acts { width: 92px; }
+  .crm-row-acts:not(.is-always) .crm-icon-btn { display: none; }
+  .crm-row-acts .crm-icon-btn ~ .crm-row-chevron { display: inline-grid; }
+  .crm-header-actions { flex-wrap: wrap; }
+  /* Under all the buttons, from the left: under its own it would leave the screen. */
+  .crm-share { position: static; }
+  .crm-popover { left: 0; right: auto; }
+  .filter-grid.is-paired { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
   .crm-table td { height: 56px; }
   .crm-table th.crm-num { width: 124px !important; }
   .crm-cell .crm-show-sm { display: block; }
@@ -1107,19 +1257,273 @@ a.crm-link:hover { color: var(--brand-ink); text-decoration: underline; }
   .crm-page-btn { min-width: 40px; height: 40px; }
 
   .crm-panel { inset: 0; width: 100%; border: 0; border-radius: 0; }
+  /* The actions go under the name, or they leave it no room. */
+  .crm-panel-head { flex-wrap: wrap; }
+  .crm-panel-actions { order: 1; flex: 0 0 100%; margin: 0; }
   .crm-modal-backdrop { padding: 0; place-items: stretch; }
   .crm-modal,
   .crm-modal--wide { width: 100%; max-height: 100%; height: 100%; border-radius: 0; }
+  .crm-modal-backdrop--small { padding: 16px; place-items: center; }
+  .crm-modal--small { height: auto; border-radius: var(--crm-radius-md); }
+  .crm-bulk-actions { margin-left: 0; }
   .crm-modal-head { padding: 16px 12px 14px 16px; }
   .crm-modal-body { padding: 0 16px 8px; }
-  .crm-modal-foot { padding: 12px 16px; }
+  .crm-modal-foot { flex-wrap: wrap; padding: 12px 16px; }
+  .crm-modal-foot-info { width: 100%; }
   .crm-grid,
   .crm-grid--3,
   .crm-grid--4 { grid-template-columns: minmax(0, 1fr); }
   .crm-span-2 { grid-column: auto; }
+  .crm-bill { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .crm-totals { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* One lead's ways to reach them: full-width and thumb-sized on a phone. */
 .crm-lead-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .crm-lead-actions .crm-btn { flex: 1 1 88px; min-height: 44px; justify-content: center; text-decoration: none; }
+
+/* ── A form that is a page (FormPage.jsx) ─────────────────────────────── */
+
+/* As tall as the screen, so the bar is at the bottom of a short form too. The negative
+   margin takes back the space .workspace leaves under a page. */
+.crm-sheet { min-height: calc(100% + var(--ws-pad-b)); margin-bottom: calc(var(--ws-pad-b) * -1); padding-bottom: 0; }
+/* Menus of a select open over the card below it. */
+.crm-sheet-card { overflow: visible; padding: 16px 16px 4px; }
+.crm-sheet-card > .crm-form-section-title { margin-bottom: 12px; }
+.crm-sheet-bar {
+  position: sticky;
+  bottom: calc(var(--ws-pad-b) * -1);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  /* From edge to edge: out through the padding of the page and of .workspace. */
+  margin: auto calc(-16px - var(--ws-pad-x)) 0;
+  padding: 12px calc(16px + var(--ws-pad-x));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.crm-sheet-bar > :is(.crm-hint, .crm-sheet-delete) { margin-left: auto; }
+.crm-sheet > fieldset { display: contents; }
+/* A long ledger name stays on one line. */
+.crm-sheet .search-select-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-sheet .search-select-trigger > svg { flex: none; }
+.crm-with-add { display: flex; align-items: flex-end; gap: 6px; }
+.crm-with-add > :first-child { flex: 1; min-width: 0; }
+.crm-with-add > .crm-btn { flex: none; width: 34px; height: 34px; padding: 0; justify-content: center; }
+
+/* A search box under each column header, as in the ledger list. */
+.crm-table .crm-col-search th { top: 36px; padding-top: 4px; padding-bottom: 6px; }
+.crm-col-search input {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--crm-border-strong);
+  border-radius: var(--crm-radius-sm);
+  background: var(--crm-input-bg);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+.crm-toolbar-choice { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--crm-text-sm); }
+@media (max-width: 760px) {
+  .crm-sheet { padding-bottom: 0; }
+  .crm-sheet-bar { margin-inline: calc(var(--ws-pad-x) * -1); padding-inline: var(--ws-pad-x); }
+  .crm-sheet-bar .crm-btn { flex: 1 1 auto; justify-content: center; }
+  .crm-sheet-bar .crm-hint { flex: 0 0 100%; }
+  .crm-sheet .search-select-trigger { height: 44px; }
+  .crm-with-add > .crm-btn { width: 44px; height: 44px; }
+  .crm-toolbar-choice { flex: 1 1 auto; justify-content: space-between; }
+  .crm-toolbar-choice.is-switch { justify-content: flex-start; }
+  .crm-select.crm-toolbar-select { flex: 1 1 40%; min-width: 0; }
+}
+
+/* ── Receipts, payments and journals ──────────────────────────────────── */
+
+.crm-entry-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; min-height: 32px; color: var(--muted); font-size: var(--crm-text-sm); }
+.crm-entry-total { margin-left: auto; font-variant-numeric: tabular-nums; }
+.crm-entry-total strong { color: var(--crm-strong); font-size: var(--crm-text-md); font-weight: 500; }
+.crm-books-lock { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.crm-textarea { height: auto; min-height: 76px; margin-bottom: 12px; padding-block: 8px; resize: vertical; }
+.crm-entry-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.crm-entry-line { display: grid; grid-template-columns: minmax(0, 1fr) 132px auto; align-items: start; gap: 10px; margin-bottom: 12px; }
+.crm-entry-line > .crm-icon-btn { margin-top: 22px; }
+.crm-entry-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; color: var(--crm-strong); font-weight: 500; font-variant-numeric: tabular-nums; }
+.crm-entry-foot span { margin-left: auto; }
+@media (max-width: 1100px) { .crm-entry-sides { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .crm-entry-line { grid-template-columns: minmax(0, 1fr) auto; }
+  .crm-entry-line > :first-child { grid-column: 1 / -1; }
+}
+
+/* Parts of a card in a form page: addresses, bank account, documents. */
+.crm-sheet-card > .crm-form-section { padding: 4px 0 0; }
+.crm-sheet-card > .crm-form-section + .crm-form-section { border-top: 0; }
+.crm-sheet-card > .crm-form-section > .crm-form-section-head .crm-form-section-title { color: var(--muted); font-size: var(--crm-text-sm); }
+
+/* ── Items ────────────────────────────────────────────────────────────── */
+
+/* A list with as many columns as someone asks for: it scrolls inside its card, and the
+   name stays in sight. */
+@media (min-width: 761px) {
+  .crm-table--wide { min-width: var(--crm-table-min); }
+  .crm-table--wide .crm-col-name { position: sticky; left: 0; z-index: 1; background: var(--surface); box-shadow: 1px 0 0 var(--line); }
+  /* The tints are see-through, so the fixed column lays them over a solid ground. */
+  .crm-table--wide .crm-row:hover .crm-col-name { background: linear-gradient(var(--crm-hover), var(--crm-hover)), var(--surface); }
+  .crm-table--wide .crm-row.is-checked .crm-col-name { background: linear-gradient(var(--crm-selected), var(--crm-selected)), var(--surface); }
+  .crm-table--wide thead .crm-col-name { z-index: 3; background: var(--crm-head-bg, var(--surface)); }
+  .crm-table--wide .crm-col-acts--3 { width: 116px; }
+}
+/* A link under a field. */
+.crm-hint a { color: var(--brand-ink); }
+/* Fields of a card that stand outside a grid. */
+.crm-sheet-card > .crm-field { margin-bottom: 12px; }
+.crm-sheet-card > .crm-field > .crm-textarea { margin-bottom: 0; }
+.crm-price { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 54px; gap: 6px; }
+.crm-price .crm-select { padding-left: 8px; padding-right: 22px; background-position: right 6px center; }
+.crm-price .crm-input:read-only { background: var(--crm-subtle); color: var(--muted); }
+.crm-unit-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin: 4px 0 10px; color: var(--crm-strong); font-size: var(--crm-text-md); font-weight: 500; }
+.crm-unit-title h3 { margin: 0; font: inherit; }
+.crm-conversion { display: flex; align-items: center; gap: 8px; max-width: 420px; color: var(--muted); white-space: nowrap; }
+.crm-conversion .crm-input { min-width: 0; }
+.crm-with-text { display: flex; gap: 6px; }
+.crm-with-text > .crm-input { flex: 1; min-width: 0; }
+.crm-with-text > .crm-btn { flex: none; height: 34px; }
+.crm-barcode { display: block; max-width: 100%; height: 56px; border-radius: 4px; background: #fff; }
+.crm-images { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.crm-image { position: relative; margin: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--crm-radius-sm); }
+.crm-image img,
+.crm-image-none { display: grid; place-items: center; width: 100%; height: 96px; background: var(--crm-subtle); color: var(--muted); object-fit: contain; }
+.crm-image figcaption { overflow: hidden; padding: 6px 8px; color: var(--text); font-size: var(--crm-text-sm); text-overflow: ellipsis; white-space: nowrap; }
+.crm-image small { display: block; color: var(--muted); font-size: var(--crm-text-xs); }
+.crm-image .crm-icon-btn { position: absolute; top: 4px; right: 4px; background: var(--surface); }
+.crm-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin: 12px 0; }
+
+/* Barcode labels: on the page only as a sample, and alone on the paper when printed. */
+.crm-labels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; }
+.crm-labels.is-sample { grid-template-columns: minmax(0, 260px); margin: 12px 0; }
+.crm-label { overflow: hidden; padding: 2mm 3mm; border: 1px solid #c9ced6; border-radius: 4px; background: #fff; color: #000; font-size: 11px; line-height: 1.35; break-inside: avoid; }
+.crm-label-name { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.crm-label .crm-barcode { width: 100%; height: 42px; }
+.crm-label-foot { display: flex; justify-content: space-between; gap: 8px; }
+.crm-print-labels { display: none; }
+@media print {
+  .is-printing-labels body > :not(.crm-print-labels) { display: none !important; }
+  .is-printing-labels .crm-print-labels { display: grid; }
+}
+@media (max-width: 760px) {
+  .crm-with-text > .crm-btn { height: 44px; }
+  .crm-columns { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── Number series: text before and after a number ─────────────────────── */
+
+.crm-affix { display: flex; }
+.crm-affix > span { display: flex; align-items: center; flex: none; max-width: 45%; padding: 0 9px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--crm-subtle); color: var(--crm-strong); font-size: var(--crm-text-md); white-space: nowrap; }
+.crm-affix > span:first-child { border-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.crm-affix > span:last-child { border-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.crm-affix > .crm-input { flex: 1; min-width: 0; }
+.crm-affix > span + .crm-input { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.crm-affix > .crm-input:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.crm-affix.is-given > .crm-input { background: var(--crm-subtle); }
+.crm-affix-edit { display: flex; align-items: center; gap: 6px; }
+.crm-affix-edit > .crm-input, .crm-affix-edit > .crm-select:only-child, .crm-affix-edit > .crm-select:first-child { flex: 1; min-width: 0; }
+.crm-affix-edit > .crm-input + .crm-select { flex: none; width: 96px; }
+.crm-affix-year { display: flex; align-items: center; }
+
+/* ── Orders: the form, its lines and its totals ─────────────────────────── */
+.crm-sr-only { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.crm-address-box { display: flex; align-items: flex-start; gap: 6px; min-height: 34px; padding: 7px 6px 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--crm-subtle); color: var(--text); font-size: var(--crm-text-md); line-height: 1.45; }
+.crm-address-box > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.crm-address-box > .is-empty { color: var(--muted); }
+.crm-address-box > .crm-icon-btn { flex: none; margin: -4px 0; }
+.crm-order-tools { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.crm-order-tools .crm-field { width: 168px; }
+.crm-order-tools .search-select-wrap { width: 220px; }
+.crm-order-lines { margin-bottom: 10px; }
+.crm-order-line, .crm-order-head { display: grid; grid-template-columns: 22px minmax(180px, 1fr) 88px 78px 104px 108px 96px 108px 68px; gap: 8px; align-items: start; }
+.crm-order-lines.is-account :is(.crm-order-line, .crm-order-head) { grid-template-columns: 22px minmax(180px, 1fr) 100px 140px 108px 124px 68px; }
+.crm-order-lines.has-discount :is(.crm-order-line, .crm-order-head) { grid-template-columns: 22px minmax(170px, 1fr) 84px 72px 92px 100px 128px 92px 104px 68px; }
+.crm-order-lines.has-discount.is-account :is(.crm-order-line, .crm-order-head) { grid-template-columns: 22px minmax(180px, 1fr) 100px 132px 104px 108px 124px 68px; }
+.crm-order-line .crm-affix-edit > .crm-select { flex: none; width: 50px; padding-left: 8px; padding-right: 18px; background-position: right 4px center; }
+.crm-order-head { padding-bottom: 8px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: var(--crm-text-sm); }
+.crm-order-head > .is-end { text-align: right; }
+.crm-order-line { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.crm-order-line .crm-field > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.crm-order-number { padding-top: 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.crm-order-what { display: grid; gap: 6px; min-width: 0; }
+.crm-order-what .crm-with-add > .crm-icon-btn { flex: none; }
+.crm-order-what .crm-textarea { min-height: 34px; padding-top: 7px; padding-bottom: 7px; field-sizing: content; }
+.crm-order-sum { padding-top: 8px; color: var(--crm-strong); font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+.crm-order-line > .crm-order-acts { display: flex; justify-content: flex-end; gap: 2px; }
+.crm-order-more { grid-column: 2 / -1; padding: 12px; border-radius: 10px; background: var(--crm-subtle); }
+.crm-order-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 14px; color: var(--muted); font-size: var(--crm-text-md); font-variant-numeric: tabular-nums; }
+.crm-order-foot strong { color: var(--crm-strong); font-weight: 500; }
+.crm-order-foot > .is-end { margin-left: auto; }
+.crm-order-end { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 540px); gap: 16px; align-items: start; }
+.crm-order-end > div { display: grid; gap: 16px; min-width: 0; }
+.crm-charge { display: grid; grid-template-columns: minmax(0, 1fr) 62px 108px minmax(96px, auto) 32px; gap: 6px; align-items: start; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.crm-charge > :first-child { grid-column: 1 / -1; }
+.crm-charge .crm-select { padding-left: 8px; padding-right: 22px; background-position: right 6px center; }
+.crm-charge > .crm-span-all { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: var(--crm-text-sm); }
+.crm-charge > .crm-span-all .crm-select { width: auto; }
+.crm-charge-sum { padding-top: 8px; color: var(--crm-strong); font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+.crm-sum-list { display: grid; gap: 8px; margin: 0 0 14px; color: var(--muted); font-size: var(--crm-text-md); }
+.crm-sum-list > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; }
+.crm-sum-list strong { color: var(--crm-strong); font-weight: 500; font-variant-numeric: tabular-nums; }
+.crm-sum-list .crm-input { width: 128px; text-align: right; }
+.crm-sum-list .crm-affix-edit { flex: none; }
+.crm-sum-list > .is-grand { padding-top: 10px; border-top: 1px solid var(--line); color: var(--crm-strong); font-size: var(--crm-text-lg); }
+.crm-sum-list > .is-grand strong { font-size: var(--crm-text-xl); }
+.crm-sum-sub { margin: 2px 0 10px; color: var(--muted); font-size: var(--crm-text-sm); }
+.crm-menu { position: relative; }
+.crm-menu-list { position: fixed; z-index: 80; min-width: 190px; padding: 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--crm-shadow-lg); }
+.crm-menu-list button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 34px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--text); font-size: var(--crm-text-md); text-align: left; white-space: nowrap; }
+.crm-menu-list button:is(:hover, :focus-visible) { background: var(--crm-subtle); outline: 0; }
+.crm-sums td { color: var(--crm-strong); font-weight: 500; background: var(--crm-subtle); }
+.crm-pdf--wait { display: grid; place-items: center; color: var(--muted); }
+.crm-pdf { display: block; width: 100%; height: calc(100vh - 210px); min-height: 420px; border: 0; background: var(--crm-subtle); }
+@media (max-width: 1240px) {
+  .crm-order-head { display: none; }
+  .crm-order-line, .crm-order-lines.is-account .crm-order-line, .crm-order-lines.has-discount .crm-order-line, .crm-order-lines.has-discount.is-account .crm-order-line { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; padding: 14px 0; }
+  .crm-order-line .crm-field > label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .crm-order-number { display: none; }
+  .crm-order-what, .crm-order-more { grid-column: 1 / -1; }
+  .crm-order-line > .crm-field { grid-column: span 2; }
+  .crm-order-sum { grid-column: span 2; align-self: end; padding: 0 0 8px; text-align: left; }
+  .crm-order-sum > .crm-sr-only { position: static !important; display: block; width: auto; height: auto; margin: 0 0 4px; overflow: visible; clip-path: none; color: var(--muted); font-size: var(--crm-text-sm); }
+  .crm-order-line > .crm-order-acts { grid-column: 1 / -1; }
+  .crm-order-lines:not(.is-account) .crm-order-line > .crm-order-acts { grid-column: 1 / -1; }
+  .crm-order-end { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .crm-order-line > .crm-field, .crm-order-sum { grid-column: span 3; }
+  .crm-order-tools > * { flex: 1 1 140px; width: auto; }
+  .crm-order-tools > .crm-segmented, .crm-order-tools .search-select-wrap { flex-basis: 100%; width: 100%; }
+  .crm-charge { grid-template-columns: minmax(0, 1fr) 62px minmax(0, 1fr) 44px; }
+  .crm-charge-sum { grid-column: 1 / -2; text-align: left; }
+  .crm-menu-list button { min-height: 44px; }
+  .crm-sum-list .crm-input { width: 112px; }
+}
+/* The client is under the number on a phone, where its own column is hidden. */
+@media (min-width: 761px) { .crm-table.has-party .crm-col-name .crm-cell-sub { display: none; } }
+/* Money received on an invoice form. */
+/* Money received on an invoice: account, date and amount, then mode, reference and remove. */
+.crm-payment { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: end; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.crm-payment > .crm-icon-btn { margin-bottom: 2px; justify-self: end; }
+@media (max-width: 520px) { .crm-payment { grid-template-columns: repeat(2, minmax(0, 1fr)); } .crm-payment > .crm-icon-btn { grid-column: 1 / -1; } }
+/* Invoices a receipt settles. */
+.crm-settle { display: grid; gap: 0; }
+.crm-settle-row { display: grid; grid-template-columns: minmax(0, 1.2fr) 96px 110px 110px 120px minmax(0, 1fr) 110px; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: var(--crm-text-md); font-variant-numeric: tabular-nums; }
+.crm-settle-row.is-head { color: var(--muted); font-size: var(--crm-text-sm); }
+.crm-settle-row > .is-end { text-align: right; }
+.crm-settle-row .crm-input, .crm-settle-row .crm-select { min-height: 34px; }
+@media (max-width: 900px) {
+  .crm-settle-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .crm-settle-row.is-head { display: none; }
+  .crm-settle-row > :first-child { grid-column: 1 / -1; font-weight: 500; }
+  .crm-settle-row > .is-end { text-align: left; }
+  .crm-settle-row > [data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; color: var(--muted); font-size: var(--crm-text-sm); }
+}

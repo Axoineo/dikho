@@ -1,79 +1,47 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
 import { PageHeader } from '../../components/crm/CrmUi'
+import { useAccess } from '../../lib/access'
+import { supabase } from '../../lib/supabase'
+import { errorText } from '../parties/partyApi'
 
-const TEMPLATE_PATH = '/Temps/SO_template.pdf'
-
-// One order's tax invoice PDF, on a page of its own. The Android app draws Sales
-// orders natively and opens this for the invoice, which is drawn from the template
-// here in the page; anyone can also open it from a link. RLS decides whether the
-// order can be read, exactly as on the Sales orders page.
+// The tax invoice of a sales order (/sales-orders/:id/invoice). Tax invoices are numbered
+// documents of their own now (docs/decisions/0017): this opens the PDF of the latest one
+// made for the order, or a new invoice filled in from it. Old links and the order list
+// come here.
 export default function SalesOrderInvoicePage() {
   const { id } = useParams()
-  const [state, setState] = useState({ status: 'working', order: null, error: '' })
-  const startedFor = useRef(null)
+  const navigate = useNavigate()
+  const { can } = useAccess()
+  const mayCreate = can('invoices.create')
+  const [problem, setProblem] = useState('')
 
-  const make = useCallback(async () => {
-    if (!/^\d{1,18}$/.test(id || '')) {
-      setState({ status: 'failed', order: null, error: 'This link does not name a sales order.' })
-      return
-    }
-    setState((current) => ({ status: 'working', order: current.order, error: '' }))
-    const { data, error } = await supabase
-      .from('salesorder')
-      .select('*')
-      .eq('id', id)
-      .is('vendor_address_id', null)
-      .maybeSingle()
-    if (error || !data) {
-      setState({ status: 'failed', order: null, error: error?.message || 'This order was not found, or your access does not include it.' })
-      return
-    }
-    try {
-      // pdf-lib and fontkit load with the request, as on the Sales orders page.
-      const { generateTaxInvoice } = await import('../invoices/generateTaxInvoice')
-      await generateTaxInvoice(TEMPLATE_PATH, data)
-      setState({ status: 'done', order: data, error: '' })
-    } catch (err) {
-      console.error('[TI Download]', err)
-      setState({ status: 'failed', order: data, error: err.message })
-    }
-  }, [id])
-
-  // Once per order: a second run (StrictMode, a re-render) would download it twice.
   useEffect(() => {
-    if (startedFor.current === id) return
-    startedFor.current = id
-    make()
-  }, [id, make])
-
-  const name = state.order ? (state.order.order_number || `order #${state.order.id}`) : 'this order'
+    let cancelled = false
+    ;(async () => {
+      if (!/^\d{1,18}$/.test(id || '')) throw new Error('This link does not name a sales order.')
+      const { data, error } = await supabase.from('sales_invoices').select('id').eq('sales_order_id', Number(id)).is('cancelled_at', null).order('id', { ascending: false }).limit(1)
+      if (error) throw error
+      if (cancelled) return
+      if (data.length) navigate(`/invoices/${data[0].id}/print`, { replace: true })
+      else if (mayCreate) navigate('/invoices/new', { replace: true, state: { fromOrder: Number(id) } })
+      else setProblem('No invoice has been made for this order yet, and you may not add one.')
+    })().catch((found) => { console.error(found); if (!cancelled) setProblem(errorText(found)) })
+    return () => { cancelled = true }
+  }, [id, mayCreate, navigate])
 
   return (
     <div className="crm-page">
-      <PageHeader title="Tax invoice" subtitle={state.order?.company || 'Sales order'} />
+      <PageHeader title="Tax invoice" subtitle="Sales order" />
       <section className="crm-card" style={{ padding: 20, display: 'grid', gap: 16, maxWidth: 560 }}>
-        {state.status === 'working' && <p className="crm-section-note" role="status">Making the tax invoice for {name}…</p>}
-        {state.status === 'done' && (
-          <div className="crm-note" role="status">
-            <Icon name="invoice" size={17} />
-            <div>The tax invoice for {name} has been downloaded.</div>
-          </div>
-        )}
-        {state.status === 'failed' && (
+        {problem ? (
           <div className="crm-note crm-note--danger" role="alert">
             <Icon name="alert" size={17} />
-            <div><strong>Could not make the tax invoice.</strong> {state.error}</div>
+            <div><strong>Could not open the tax invoice.</strong> {problem}</div>
           </div>
-        )}
+        ) : <p className="crm-section-note" role="status">Looking for the invoice of this order…</p>}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          {state.status !== 'working' && state.order && (
-            <button type="button" className="crm-btn crm-btn--primary" onClick={make}>
-              <Icon name="invoice" size={16} /> {state.status === 'done' ? 'Download again' : 'Try again'}
-            </button>
-          )}
           <Link to="/sales-orders" className="crm-btn crm-btn--secondary">Back to sales orders</Link>
         </div>
       </section>

@@ -103,6 +103,11 @@ export function formatRupees(value) {
   return `₹${number.toLocaleString(displayFormats.number, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
+/** The same for an amount that can be below zero: "−₹300.00", not "₹-300.00". */
+export function signedRupees(value) {
+  return value < 0 ? `−${formatRupees(-value)}` : formatRupees(value)
+}
+
 /** A count grouped the way Settings says: 10,320 or 1,00,000. */
 export function formatCount(value) {
   const number = Number(value)
@@ -114,4 +119,13 @@ export function formatPhone(dialCode, number) {
   if (number === null || number === undefined || number === '') return null
   const dial = dialCode === null || dialCode === undefined || dialCode === '' ? '' : `+${String(dialCode).replace(/^\+/, '')}`
   return `${dial} ${number}`.trim()
+}
+
+/** "client" → "Client": a noun at the start of a sentence or a title. */
+export const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1)
+
+/** 20480 → "20 KB", 1572864 → "1.5 MB" */
+export function formatFileSize(bytes) {
+  const size = Number(bytes) || 0
+  return size < 1024 * 1024 ? `${Math.max(1, Math.round(size / 1024))} KB` : `${(size / 1024 / 1024).toFixed(1)} MB`
 }

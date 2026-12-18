@@ -1,6 +1,6 @@
 # System Invariants
 
-Last reviewed: 2026-10-04
+Last reviewed: 2026-12-17
 
 An invariant is a condition that must remain true across refactors, feature work
 and infrastructure changes. If a requested change conflicts with one, stop and
@@ -62,10 +62,70 @@ make the tradeoff explicit rather than silently weakening it.
 - A line total equals taxable amount plus total tax.
 - Total tax equals the sum of applicable GST components.
 - An order subtotal/tax/grand total reconcile to its line items.
-- Payment allocations cannot exceed the payment amount or invoice balance.
-- Issued financial documents and their line items are not silently mutated;
-  corrections use an explicit workflow and audit record.
+- A receipt settles no more of a client's invoices than it credits that client,
+  an invoice is settled no more than its total, an amount adjusted on an
+  invoice (such as TDS) is entered on that ledger in the receipt, and a
+  cancelled invoice is settled by nothing. Checked at the end of every
+  transaction (ADR 0017).
+- A tax invoice that is not cancelled has exactly one `sale` voucher, which the
+  client owes its total in; the voucher is changed and removed only through the
+  invoice.
+- Issued financial documents and their line items are not silently mutated. A
+  tax invoice may be changed (ADR 0017), but every change first copies what it
+  was into `invoice_history`, stops at the books lock, and leaves the client of
+  an invoice receipts settle alone; a cancelled invoice keeps its number and
+  content and is not changed again.
 - Generated documents reflect persisted authoritative data.
+
+## Clients
+
+- A client's name is used once, whatever its capitals and spaces: sales orders
+  hold their client by name. A client that an order names cannot be deleted.
+- A client's opening balance equals the sum of its opening bills when it has any.
+- A client, its addresses and its opening bills are saved together or not at all.
+
+## Ledgers and entries
+
+- Every client and vendor has exactly one ledger, and its name, status and opening balance
+  are always those of the client or vendor.
+- In every voucher debit equals credit. Nothing dated on or before the lock date changes.
+- A closing balance is worked out from the opening balance and the entries, never stored.
+- A ledger with entries cannot be deleted. What a changed or deleted voucher said before
+  is kept.
+
+## Items
+
+- An item's name is used once, whatever its capitals and spaces, and so is its SKU.
+- An item's income ledger is an income account and its expense ledger an expense account.
+  A ledger, unit or group that items use cannot be deleted.
+- What does not apply is empty: a service has no SKU, MRP or stock, and an item without
+  GST has no rate, HSN code or cess.
+- An item and its prices are saved together or not at all. Images are stored after it, and
+  the form says so when one of them fails.
+
+## Order numbers
+
+- A number is used once for each kind of order in a financial year (April to March),
+  whatever its capitals and spaces. The database checks this on every save, also for the
+  Android app. Repeats from before the check stay until their number is changed.
+- The database gives out the number when the order is saved. What the form shows before
+  that is a preview, and another order may take it.
+- The next number follows the order saved last in the series. Nothing is counted
+  separately.
+- Changing a series never changes a saved order. A number given out automatically cannot
+  be edited, a saved order stays in its series, and a series with orders cannot be deleted.
+
+## Orders
+
+- The database works out the amounts of an order made in the order form (one with a
+  `layout`); `src/lib/orderTotals.js` only shows the same figures while typing. Android
+  cannot change the money or the party of such an order.
+- An order, its lines and its charges are saved together or not at all. A repeated save
+  with the same request id returns the order saved the first time.
+- A closed or cancelled order does not change. A cancelled one keeps its content and is
+  left out of the list's totals.
+- What an order uses (client, item, ledger, unit) cannot be deleted, nor a sales order
+  that a purchase order was made for.
 
 ## Data and migrations
 

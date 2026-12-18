@@ -106,7 +106,8 @@ function securityHeaders(env) {
         'img-src': ["'self'", 'data:', 'blob:', api],
         'media-src': ["'self'", 'blob:', api],
         'connect-src': ["'self'", api, supabase, supabaseWs, 'https://api.postalpincode.in', turnstile],
-        'frame-src': [turnstile, api],
+        // blob: is a PDF made in the page (an order's PDF preview); nothing from elsewhere.
+        'frame-src': [turnstile, api, 'blob:'],
         'worker-src': ["'self'", 'blob:'],
         'object-src': ["'none'"],
         'base-uri': ["'none'"],

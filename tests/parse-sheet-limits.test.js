@@ -55,6 +55,23 @@ test('a normal workbook with shared strings parses into header and rows', async 
   assert.deepEqual(table.rows, [{ Name: 'Synthetic Person', Phone: '919800000001' }])
 })
 
+test('an empty cell that only carries formatting does not swallow the next one', async () => {
+  // Excel writes such a cell as <c r="B2" s="1"/>, and an empty string as <si/>.
+  const bytes = zip([
+    { name: 'xl/sharedStrings.xml', data: '<sst><si><t>Name</t></si><si/><si><t>Phone</t></si><si><t xml:space="preserve">City</t></si><si><t>Surat</t></si></sst>' },
+    { name: 'xl/worksheets/sheet1.xml', data: sheet(
+      '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>2</v></c><c r="C1" t="s"><v>3</v></c></row>'
+      + '<row r="2"><c r="A2" t="inlineStr"><is><t>First</t></is></c><c r="B2" s="1"/><c r="C2" s="2" t="s"><v>4</v></c></row>'
+      + '<row r="3" spans="1:3" s="1"/>'
+      + '<row r="4"><c r="A4" s="1"/><c r="B4" s="1"><v>919800000001</v></c><c r="C4" s="1"/></row>') },
+  ])
+  const table = await parseContactFile(file(bytes, 'contacts.xlsx'))
+  assert.deepEqual(table.rows, [
+    { Name: 'First', Phone: '', City: 'Surat' },
+    { Name: '', Phone: '919800000001', City: '' },
+  ])
+})
+
 test('a small archive that inflates past the limit is refused, not expanded', async () => {
   // ~17 MB of zeros deflates to a few KB: a classic decompression bomb.
   const bomb = '0'.repeat(LIMITS.maxInflatedEntryBytes + 1024)
@@ -105,6 +122,13 @@ test('CSV rows, columns and cell lengths are bounded', async () => {
 
   const fine = new TextEncoder().encode('name,phone\nSynthetic Person,919800000001\n')
   assert.equal((await parseContactFile(file(fine, 'c.csv'))).rows.length, 1)
+})
+
+test('a CSV saved by Excel on Windows keeps its dashes and curly quotes', async () => {
+  const ansi = Uint8Array.from([...'name,city\nNear \x93City\x94 Mall \x96 2nd floor,Surat\n'].map((char) => char.charCodeAt(0)))
+  assert.equal((await parseContactFile(file(ansi, 'c.csv'))).rows[0].name, 'Near “City” Mall – 2nd floor')
+  const utf8 = new TextEncoder().encode('\uFEFFname,city\nकंपनी – A,Surat\n')
+  assert.deepEqual((await parseContactFile(file(utf8, 'c.csv'))).rows, [{ name: 'कंपनी – A', city: 'Surat' }])
 })
 
 test('JSON imports are held to the same column and cell limits', async () => {

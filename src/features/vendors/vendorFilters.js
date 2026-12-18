@@ -1,42 +1,36 @@
-export const EMPTY_VENDOR_FILTERS = { media_id: '', sub_media_id: '', country: '', state: '', city: '', status: '' }
+// What narrows and orders the vendor list, for the page and for its export.
+import { containsAny } from '../../lib/postgrestSearch.js'
 
-// Vendor, Media, Location, Contact, GSTIN, Status, open chevron:
-// keep in step with the <thead> in VendorsPage.jsx (skeleton and empty rows).
-export const VENDOR_COLUMN_COUNT = 7
+const PLACE = ['country', 'state', 'city']
+export const NOT_SET = 'none'
+export const NO_CRITERIA = {
+  search: '',
+  filters: { media_id: '', sub_media_id: '', country: '', state: '', city: '', registration: '', status: '' },
+}
+const SEARCHED = ['company_name', 'alias', 'contact_person', 'email', 'gstin', 'pan_number']
 
-// Rows per page the vendor list offers. The first is the default unless the
-// person picked another under Settings > Preferences.
-export const VENDOR_PAGE_SIZES = [25, 50, 100]
-
-// Country, state and city live on vendor_addresses, so every vendor query
-// embeds the address rows. When one of those filters is active the embed
-// becomes an inner join so non-matching vendors drop out of the result and
-// the count.
-export const VENDOR_ADDRESS_COLUMNS = 'address,country,state,city,zipcode,is_default'
-
-export function needsAddressJoin(filters) {
-  return Boolean(filters.country || filters.state || filters.city)
+/**
+ * The columns to read. With a place to look for, only vendors that have one address
+ * there: `place` is that address, and vendor_addresses still holds all of them.
+ */
+export function vendorColumns(columns, filters) {
+  return PLACE.some((key) => filters[key]) ? `${columns}, place:vendor_addresses!inner(id)` : columns
 }
 
-export function vendorSelect(columns, filters) {
-  const join = needsAddressJoin(filters) ? '!inner' : ''
-  return `${columns},vendor_addresses${join}(${VENDOR_ADDRESS_COLUMNS})`
-}
-
-export function applyVendorFilters(request, query, filters) {
-  if (query) {
-    const safeQuery = query.replace(/[%_]/g, '').replace(/[(),]/g, ' ').trim()
-    if (safeQuery) {
-      request = request.or(`company_name.ilike.%${safeQuery}%,alias.ilike.%${safeQuery}%,contact_person.ilike.%${safeQuery}%,email.ilike.%${safeQuery}%,gstin.ilike.%${safeQuery}%,pan_number.ilike.%${safeQuery}%`)
-    }
+/** Adds { search, filters } and `sort` ({ column, ascending }, or null for newest first) to a request. */
+export function narrowVendors(request, { search, filters }, sort) {
+  const text = search.trim()
+  if (text) {
+    const digits = /^[+\d\s()-]+$/.test(text) ? text.replace(/\D/g, '') : ''
+    // With its country code a number is longer than what is saved.
+    request = request.or(containsAny(SEARCHED, text) + (digits.length >= 4 ? `,${containsAny(['contact', 'alternate_contact'], digits.slice(-10))}` : ''))
   }
-  if (filters.media_id) request = request.eq('media_id', Number(filters.media_id))
-  if (filters.sub_media_id) request = request.eq('sub_media_id', Number(filters.sub_media_id))
-  if (filters.status !== '') request = request.eq('status', Number(filters.status))
-  if (filters.country) request = request.eq('vendor_addresses.country', filters.country)
-  if (filters.state) request = request.eq('vendor_addresses.state', filters.state)
-  if (filters.city) request = request.eq('vendor_addresses.city', filters.city)
-  return request
+  for (const key of ['media_id', 'sub_media_id']) if (filters[key]) request = request.eq(key, Number(filters[key]))
+  for (const key of PLACE) if (filters[key]) request = request.eq(`place.${key}`, filters[key])
+  if (filters.registration) request = filters.registration === NOT_SET ? request.is('registration', null) : request.eq('registration', filters.registration)
+  if (filters.status) request = filters.status === '1' ? request.eq('status', 1) : request.or('status.is.null,status.neq.1')
+  if (sort) request = request.order(sort.column, { ascending: sort.ascending, nullsFirst: false })
+  return request.order('id', { ascending: false })
 }
 
 export function primaryAddress(vendor) {
@@ -59,7 +53,7 @@ export const SLASH_CHAIN = [
   { key: 'state', field: 'state', dimension: 'State' },
   { key: 'country', field: 'country', dimension: 'Country' },
   { key: 'media', field: 'media_id', dimension: 'Media' },
-  { key: 'sub_media', field: 'sub_media_id', dimension: 'Sub Media' },
+  { key: 'sub_media', field: 'sub_media_id', dimension: 'Sub media' },
 ]
 
 export const SLASH_PATH_HINT = `/${SLASH_CHAIN.map((step) => step.dimension.toLowerCase().replace(' ', '')).join('/')}`
@@ -152,23 +146,4 @@ export function buildSlashInput(slash, index, label) {
     position === index ? label : (token.match?.label || token.raw)
   ))
   return `/${parts.join('/')}${index < SLASH_CHAIN.length - 1 ? '/' : ''}`
-}
-
-export const FETCH_CHUNK = 1000
-export const MAX_FETCH_ROWS = 50000
-
-// PostgREST caps rows per response, so anything that needs the *whole* result
-// set (select-all, export) pages until a request comes back empty rather than
-// trusting a single request to return everything.
-export async function fetchAllPaged(buildRequest) {
-  const rows = []
-  for (;;) {
-    const { data, error } = await buildRequest(rows.length, rows.length + FETCH_CHUNK - 1)
-    if (error) throw error
-    if (!data || data.length === 0) return rows
-    rows.push(...data)
-    if (rows.length >= MAX_FETCH_ROWS) {
-      throw new Error(`This matches over ${MAX_FETCH_ROWS.toLocaleString()} vendors. Narrow the filters and try again.`)
-    }
-  }
 }

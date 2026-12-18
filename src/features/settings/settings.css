@@ -150,6 +150,13 @@
 .set-list-item:hover .set-list-actions,
 .set-list-item:focus-within .set-list-actions { opacity: 1; }
 .set-list-actions .crm-icon-btn { width: 28px; height: 28px; }
+.set-series { gap: 12px; padding-block: 8px; }
+.set-series input[type="radio"] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--brand); }
+.set-series-name { display: grid; flex: 1; gap: 1px; min-width: 0; color: var(--text); font-size: var(--crm-text-md); }
+.set-series-name > span { display: flex; align-items: center; gap: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.set-series-name small { color: var(--muted); font-size: var(--crm-text-sm); }
+.set-series-example { max-width: 40%; color: var(--crm-strong); font: inherit; font-size: var(--crm-text-md); overflow-wrap: anywhere; text-align: right; }
+.set-series-problem { margin: 0 14px 12px; }
 .set-list-add { display: flex; gap: 6px; padding: 8px 10px 8px 14px; border-top: 1px solid var(--line-soft); }
 .set-list-add .crm-input { height: 30px; }
 .set-list-add .crm-btn { height: 30px; }
@@ -211,3 +218,8 @@
    among Settings cards, so they take the same corners and type. */
 .set-sessions .um-card { border-color: var(--line); border-radius: var(--crm-radius-md); padding: 12px 14px; }
 .set-sessions .um-card h3 { font-size: var(--crm-text-md); font-weight: 500; }
+@media (max-width: 560px) {
+  .set-series { flex-wrap: wrap; }
+  .set-series-name { flex-basis: calc(100% - 40px); }
+  .set-series-example { flex: 1; max-width: none; padding-left: 28px; text-align: left; }
+}

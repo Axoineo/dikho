@@ -2,6 +2,7 @@
 // redesign can be checked in the browser without a Supabase session.
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 // Same stylesheets, in the same order, as src/main.jsx, so the page renders
 // here exactly as it does in the app.
 import '../../src/index.css'
@@ -57,8 +58,8 @@ window.fetch = async (input) => {
   const offset = Number(url.searchParams.get('offset') || 0)
   const limit = Number(url.searchParams.get('limit') || 1000)
 
-  if (table === 'media') return respond(MEDIA)
-  if (table === 'sub_media') return respond(SUB_MEDIA)
+  if (table === 'media') return respond(MEDIA.slice(offset))
+  if (table === 'sub_media') return respond(SUB_MEDIA.slice(offset))
 
   if (table === 'vendor_addresses') {
     if (offset > 0) return respond([])
@@ -74,9 +75,9 @@ window.fetch = async (input) => {
     eq('media_id', (row) => row.media_id)
     eq('sub_media_id', (row) => row.sub_media_id)
     eq('status', (row) => row.status)
-    eq('vendor_addresses.country', (row) => row.vendor_addresses[0].country)
-    eq('vendor_addresses.state', (row) => row.vendor_addresses[0].state)
-    eq('vendor_addresses.city', (row) => row.vendor_addresses[0].city)
+    eq('place.country', (row) => row.vendor_addresses[0].country)
+    eq('place.state', (row) => row.vendor_addresses[0].state)
+    eq('place.city', (row) => row.vendor_addresses[0].city)
 
     const or = url.searchParams.get('or')
     if (or) {
@@ -97,6 +98,6 @@ const { default: VendorsPage } = await import('../../src/features/vendors/Vendor
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <Workspace><VendorsPage /></Workspace>
+    <MemoryRouter><Workspace><VendorsPage /></Workspace></MemoryRouter>
   </StrictMode>,
 )

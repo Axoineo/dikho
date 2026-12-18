@@ -64,10 +64,28 @@ function SidebarIcon({ name, size = 20 }) {
         <circle cx="16.8" cy="19" r="1.5" />
       </svg>
     ),
+    quote: (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6.4 3.4h11.2a1.6 1.6 0 0 1 1.6 1.6v14a1.6 1.6 0 0 1-1.6 1.6H6.4A1.6 1.6 0 0 1 4.8 19V5a1.6 1.6 0 0 1 1.6-1.6Z" />
+        <path d="M8.4 8h7.2M8.4 11.6h7.2M8.4 15.2h3.6" />
+      </svg>
+    ),
     po: (
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
         <path d="M4.6 7.6h14.8l-1.1 12.8H5.7Z" />
         <path d="M8.8 10.2V6.9a3.2 3.2 0 0 1 6.4 0v3.3" />
+      </svg>
+    ),
+    items: (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m12 3.2 8 4.3v9l-8 4.3-8-4.3v-9Z" />
+        <path d="m4.3 7.7 7.7 4.2 7.7-4.2M12 11.9v8.6" />
+      </svg>
+    ),
+    ledgers: (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6.2 3.6h12.2v16.8H6.2a1.6 1.6 0 0 1-1.6-1.6V5.2a1.6 1.6 0 0 1 1.6-1.6Z" />
+        <path d="M8.6 3.6v16.8M11.8 8.4h3.6M11.8 12h3.6" />
       </svg>
     ),
     invoice: (
@@ -643,10 +661,16 @@ export function Sidebar({ collapsed, onToggle, onOverlayClick, onLogout, session
     { to: '/dashboard', label: 'Dashboard', icon: 'dashboard', placeholder: true },
     { to: '/clients', label: 'Clients', icon: 'clients' },
     { to: '/leads', label: 'Leads', icon: 'leads' },
+    { to: '/quotes', label: 'Estimates and quotes', icon: 'quote' },
     { to: '/sales-orders', label: 'Sales orders', icon: 'so' },
+    { to: '/invoices', label: 'Invoices', icon: 'invoice' },
     { to: '/vendors', label: 'Vendors', icon: 'vendors' },
     { to: '/purchase-orders', label: 'Purchase orders', icon: 'po' },
-    { to: '/invoices', label: 'Invoice Notification', icon: 'invoice', placeholder: true },
+    { to: '/items', label: 'Items', icon: 'items' },
+    { to: '/ledgers', label: 'Ledgers', icon: 'ledgers' },
+    { to: '/receipts', label: 'Receipts', icon: 'receipt' },
+    { to: '/payments', label: 'Payments', icon: 'advance' },
+    { to: '/journals', label: 'Journals', icon: 'invoice' },
     { to: '/advance-payments', label: 'Advance Payment Receipt', icon: 'advance', placeholder: true },
     { to: '/payment-receipts', label: 'Payment Receipt', icon: 'receipt', placeholder: true },
     { to: '/payment-requests', label: 'Payment Request', icon: 'paymentrequest', placeholder: true },

@@ -4,11 +4,27 @@ import { nativeScreens } from './lib/androidShell'
 
 /* ── Authenticated routes (lazy-loaded) ────────────────────────────────── */
 export const ClientsPage = lazyWithRetry(() => import('./features/clients/ClientsPage'))
+export const ClientForm = lazyWithRetry(() => import('./features/clients/ClientForm'))
 export const LeadsPage = lazyWithRetry(() => import('./features/leads/LeadsPage'))
 export const VendorsPage = lazyWithRetry(() => import('./features/vendors/VendorsPage'))
-export const SalesOrdersPage = lazyWithRetry(() => import('./features/sales-orders/SalesOrdersPage'))
+export const VendorForm = lazyWithRetry(() => import('./features/vendors/VendorForm'))
+export const LedgersPage = lazyWithRetry(() => import('./features/ledgers/LedgersPage'))
+export const LedgerForm = lazyWithRetry(() => import('./features/ledgers/LedgerForm'))
+export const LedgerGroupsPage = lazyWithRetry(() => import('./features/ledgers/GroupsPage'))
+export const ItemsPage = lazyWithRetry(() => import('./features/items/ItemsPage'))
+export const ItemForm = lazyWithRetry(() => import('./features/items/ItemForm'))
+export const ItemGroupsPage = lazyWithRetry(() => import('./features/items/ItemGroupsPage'))
+export const UnitsPage = lazyWithRetry(() => import('./features/items/UnitsPage'))
+export const VouchersPage = lazyWithRetry(() => import('./features/vouchers/VouchersPage'))
+export const VoucherForm = lazyWithRetry(() => import('./features/vouchers/VoucherForm'))
+export const OrdersPage = lazyWithRetry(() => import('./features/orders/OrdersPage'))
+export const OrderFormPage = lazyWithRetry(() => import('./features/orders/OrderFormPage'))
+export const OrderPrintPage = lazyWithRetry(() => import('./features/orders/OrderPrintPage'))
 export const SalesOrderInvoicePage = lazyWithRetry(() => import('./features/sales-orders/SalesOrderInvoicePage'))
-export const PurchaseOrdersPage = lazyWithRetry(() => import('./features/purchase-orders/PurchaseOrdersPage'))
+export const InvoicesPage = lazyWithRetry(() => import('./features/invoices/InvoicesPage'))
+export const InvoiceFormPage = lazyWithRetry(() => import('./features/invoices/InvoiceFormPage'))
+export const QuotesPage = lazyWithRetry(() => import('./features/quotes/QuotesPage'))
+export const QuoteFormPage = lazyWithRetry(() => import('./features/quotes/QuoteFormPage'))
 export const SettingsPage = lazyWithRetry(() => import('./features/settings/SettingsPage'))
 export const UsersPage = lazyWithRetry(() => import('./features/users/UsersPage'))
 export const UserProfilePage = lazyWithRetry(() => import('./features/users/UserProfilePage'))
@@ -43,8 +59,8 @@ export const PrivacyPage = lazyWithRetry(() => import('./features/legal/PrivacyP
 // real visit to retry.
 export async function preloadRoutes(access) {
   const sections = [
-    ['/clients', ClientsPage], ['/leads', LeadsPage], ['/sales-orders', SalesOrdersPage],
-    ['/vendors', VendorsPage], ['/purchase-orders', PurchaseOrdersPage],
+    ['/clients', ClientsPage], ['/clients', ClientForm], ['/leads', LeadsPage], ['/sales-orders', OrdersPage], ['/sales-orders', OrderFormPage],
+    ['/vendors', VendorsPage], ['/vendors', VendorForm], ['/purchase-orders', OrdersPage], ['/purchase-orders', OrderFormPage], ['/invoices', InvoicesPage], ['/invoices', InvoiceFormPage], ['/quotes', QuotesPage], ['/quotes', QuoteFormPage], ['/items', ItemsPage], ['/ledgers', LedgersPage], ['/receipts', VouchersPage], ['/payments', VouchersPage], ['/journals', VouchersPage],
     ['/whatsapp', WhatsAppDashboard], ['/whatsapp/contacts', WhatsAppContacts],
     ['/whatsapp/campaigns', WhatsAppCampaigns], ['/whatsapp/templates', WhatsAppTemplates],
     ['/users', UsersPage], ['/settings', SettingsPage],

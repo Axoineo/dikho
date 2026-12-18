@@ -840,17 +840,17 @@ export default function PublicVendorForm() {
                 />
 
                 <div className="pvf-grid">
-                  <SearchableSelect label="Country *" value={form.country_code} onChange={handleCountryChange}
+                  <SearchableSelect label="Country" value={form.country_code} onChange={handleCountryChange}
                     options={countryOptions} placeholder="Select country" searchPlaceholder="Search countries…" required />
 
-                  <SearchableSelect label="State *" value={form.state_code} onChange={handleStateChange}
+                  <SearchableSelect label="State" value={form.state_code} onChange={handleStateChange}
                     options={stateOptions}
                     placeholder={!form.country_code ? 'Select country first' : stateOptions.length ? 'Select state' : 'No states available'}
                     searchPlaceholder="Search states…"
                     disabled={!form.country_code || !states.length} required
                     hasError={fieldError?.field === 'state'} error={fieldError?.field === 'state'} />
 
-                  <SearchableSelect label="City *" value={form.city}
+                  <SearchableSelect label="City" value={form.city}
                     onChange={val => { update('city', val); setZipStatus(null) }}
                     hasError={fieldError?.field === 'city'} error={fieldError?.field === 'city'}
                     options={cityOptions}

@@ -57,7 +57,7 @@ numbers.
 ## Patterns
 
 - **Sidebar:** one flat list, no section labels: Clients, Leads, Sales
-  orders, Vendors, Purchase orders, WhatsApp, Email, Users, Settings. The
+  orders, Vendors, Purchase orders, Items, Ledgers, Receipts, Payments, Journals, WhatsApp, Email, Users, Settings. The
   footer holds Ask for help and the account row (initials on the soft brand
   tint).
 - **Sign-in:** one plain card centred on the page, nothing beside it.
@@ -69,15 +69,32 @@ numbers.
   quieter line under it); rows 48px (40px in compact density); the open
   row tinted grey; pagination in the card's footer.
 - **Details panel:** a header (title, status, actions), then sections whose
-  12px muted title sits above a card of label-left, value-right rows.
+  12px muted title sits above a card of label-left, value-right rows. On phones
+  it covers the page and its actions get a row of their own, so anything that
+  goes wrong in it is said inside it.
 - **Form dialog:** sections with a 13px title, 12px muted field labels above
   inputs, rarely used fields under "More details", and a footer that stays
   in view with any total on the left and Cancel plus the main action on the
   right.
+- **Form page (`FormPage`):** a long form on a page of its own: cards one under the
+  other, and a bar that stays at the bottom with Save, Save and new, and Back. Leaving
+  with something unsaved asks first, except by the browser's own Back button. Ledgers,
+  clients, vendors and items use it; parts of a card have a 12px muted title.
+- **Receipts, payments, journals:** one list and one form for all three
+  (`src/features/vouchers/`), told apart by `VOUCHER_KINDS`.
+- **Search under a column header:** only in lists that are loaded whole (ledgers, items).
+- **Wide table (`crm-table--wide`):** scrolls sideways in its card with the name column
+  fixed. The fixed column needs a solid ground under the hover and ticked tints. Columns
+  are chosen in a dialog and kept in the browser.
 - **Settings and similar:** cards of rows, the setting's name and hint on
   the left and its control on the right.
 - **Status:** small round pill, tinted, no dot.
-- **Empty state:** an icon, a short title, one line, one action.
+- **Empty state:** an icon, a short title, one line, one action. A list that
+  could not load is not an empty one: it shows no count, says why above the
+  table and offers "Try again".
+- **Dropdown with search (`SearchableSelect`):** names that start with the typed
+  text come first, Enter picks the first one. A list cut short says how many
+  more there are.
 - **Toast:** bottom centre, round, three seconds.
 - **Phones (768px and below):** a 52px top bar (menu button, logo) sits
   above the page; the menu opens the sidebar as a drawer over the page,
