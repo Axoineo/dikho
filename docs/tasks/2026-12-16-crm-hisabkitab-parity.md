@@ -1,9 +1,9 @@
 # Task: Clients, vendors, sales orders and purchase orders do what HisabKitab does
 
-Status: active (phase 0, phase 1, the ledgers, items and number series done in code; nothing committed or deployed)
+Status: active (phases 0 to 5 and quotes live since 2026-12-18; sending, data copy and the rest still open)
 Owner: Dikho Global Media LLP (owner) with a coding agent
 Started: 2026-12-16
-Last updated: 2026-12-17
+Last updated: 2026-12-18
 
 ## Goal
 
@@ -294,7 +294,13 @@ None of these block phases 0 to 3.
 
 ## Remaining work
 
-- Ship phase 0 and check the live orders. Then what the last three sections leave open.
+- Set the invoice and quote number series in Settings (all four series start as Manual) and
+  fill in each list's settings. The invoice prefix must differ from HisabKitab's while both
+  issue invoices.
+- Then what the sections below leave open: sending by email and WhatsApp, billed and pending
+  on sales orders, purchase bills, reports, copying the HisabKitab records, the Android
+  invoice. Credit and debit notes and delivery challans are left out for now (owner,
+  2026-12-18).
 
 ## Verification
 
@@ -308,7 +314,8 @@ None of these block phases 0 to 3.
 | `scripts/db/verify-local.sh` | pass | 2026-12-17, PostgreSQL 18.7: all 30 migrations apply, all 5 SQL test files pass. `clients.sql` also caught 25 of 25 deliberately broken versions of the client migration |
 | Client migration on untidy old rows, and applied twice | pass | Double, empty and very long names, odd statuses: old rows unchanged |
 | The clients code on a real database | pass | Last section. Through a small stand-in for PostgREST and Storage, so Supabase's own services are not covered |
-| Live database | partly read | Same 29 migrations as the repo; affected orders not checked |
+| Live database | applied and checked | 2026-12-18: the 8 migrations of this task are in production under their file names (37 in all). Read-only checks: 28 new tables with RLS on, the 26 functions with a safe `search_path` and no `anon` execute, 3 Storage policies each for `order_files`, `invoice_files` and `quote_files`, a ledger for each of the 6 clients and 4 vendors, quote permissions matching sales order ones in every template. Supabase's security advisor: only the expected "signed-in users can run security definer functions" warnings and leaked-password protection off |
+| Live site | deployed | PR 75 merged 2026-12-18; manage.dikho.in serves the quote and invoice screens. Not clicked through signed in |
 
 ## Risks, blockers and rollback
 
