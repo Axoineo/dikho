@@ -58,6 +58,20 @@ test('HisabKitab’s headers, and other common ones, are recognised', () => {
   assert.deepEqual(matchColumns(['Telephone', 'Mobile']), { contact: 'Mobile', alternate_contact: 'Telephone' })
 })
 
+test('HisabKitab’s own export imports as it is', () => {
+  // Headers and values as HisabKitab's ledger export wrote them on 2026-12-19.
+  const [row] = plan([{
+    'Ledger Name*': 'Blue Kite Foods', Group: 'Customers', GSTIN: GUJARAT, 'Gst Registration Type': 'GST Register Regular', 'Entity Type': 'Private Limited Company (C)',
+    'Person Name': 'Asha Rao', 'Person Email': 'asha@example.invalid', 'Billing State': 'Gujarat', 'Billing Country': 'India', 'Credit Period Type': 'Month', 'Opening Balance': '0', 'Opening Balance Type': 'Dr', Status: 'Active',
+  }])
+  assert.equal(row.action, 'add', row.reason)
+  assert.deepEqual([row.form.registration, row.form.entity_type, row.form.contact_person, row.form.email], ['Registered', 'Private limited company', 'Asha Rao', 'asha@example.invalid'])
+  for (const [text, entity] of [['Partnership Firm (F)', 'Partnership firm'], ['Proprietorship (P)', 'Proprietorship'], ['AOP (T)', 'AOP']]) {
+    assert.equal(one({ 'Ledger Name*': 'Blue Kite Foods', 'Entity Type': text }).form.entity_type, entity, text)
+  }
+  assert.equal(one({ 'Ledger Name*': 'Blue Kite Foods', 'Entity Type': 'Spaceship (Z)' }).action, 'skip')
+})
+
 test('title rows above the headers are skipped', () => {
   assert.equal(pickClientHeader([['Customer list'], ['As on 31-03-2026'], ['Name', 'GSTIN', 'City'], ['Blue Kite', GUJARAT, 'Surat']]), 2)
   assert.equal(pickClientHeader([['a', 'b']]), 0)

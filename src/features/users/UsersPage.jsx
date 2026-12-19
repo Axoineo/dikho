@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
-import { PageHeader } from '../../components/crm/CrmUi'
+import { EmptyState, PageHeader, RecordList, ResultCount, SearchField, SkeletonRows } from '../../components/crm/CrmUi'
 import { useAccess } from '../../lib/access'
 import { usersApi } from './usersApi'
 import AddUserModal from './AddUserModal'
@@ -41,9 +41,9 @@ export default function UsersPage() {
 
   return (
     <div className="crm-page um-page">
-      <PageHeader title="Users" subtitle="Who can use Dikho, and what each person can see and change.">
+      <PageHeader title="Users" subtitle="Team members, roles and permissions.">
         {tab === 'people' && can('users.create') && (
-          <button className="primary-button" onClick={() => setAdding(true)} disabled={!catalog}>
+          <button className="crm-btn crm-btn--primary" onClick={() => setAdding(true)} disabled={!catalog}>
             <Icon name="plus" size={16} /> Add user
           </button>
         )}
@@ -140,7 +140,7 @@ function PeopleTab({ catalog, adding, setAdding }) {
 
   return (
     <>
-      <div className="um-stats">
+      <div className="um-stats" hidden={!members && Boolean(error)}>
         {tiles.map(([label, value, onClick]) => (
           onClick
             ? <button key={label} type="button" className="um-stat" onClick={onClick}><strong>{members ? value : '·'}</strong><span>{label}</span></button>
@@ -148,42 +148,42 @@ function PeopleTab({ catalog, adding, setAdding }) {
         ))}
       </div>
 
-      <div className="um-toolbar">
-        <div className="search-box">
-          <Icon name="search" size={18} />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, email, phone or employee ID" aria-label="Search users" />
-          {search && <button className="search-clear" onClick={() => setSearch('')} aria-label="Clear search"><Icon name="close" size={15} /></button>}
-        </div>
-        <select className="um-filter" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
-          <option value="current">Current users</option>
-          <option value="">Everyone, incl. archived</option>
-          {FILTERS.status.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
-        </select>
-        <select className="um-filter" value={role} onChange={(e) => setRole(e.target.value)} aria-label="Role">
-          <option value="">All roles</option>
-          {FILTERS.role.map((r) => <option key={r} value={r}>{r === 'developer' ? 'Developers' : r[0].toUpperCase() + r.slice(1)}</option>)}
-        </select>
-        <select className="um-filter" value={department} onChange={(e) => setDepartment(e.target.value)} aria-label="Department">
-          <option value="">All departments</option>
-          {(catalog?.departments ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </select>
-        <select className="um-filter" value={template} onChange={(e) => setTemplate(e.target.value)} aria-label="Permission template">
-          <option value="">All templates</option>
-          <option value="none">Custom (no template)</option>
-          {(catalog?.templates ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
-      </div>
+      <RecordList tools={
+        <>
+          <div className="crm-toolbar">
+            <SearchField value={search} onChange={setSearch} placeholder="Search name, email, phone or employee ID" label="Search users" />
+            <select className="crm-select crm-toolbar-select" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
+              <option value="current">Current users</option>
+              <option value="">Everyone, incl. archived</option>
+              {FILTERS.status.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
+            </select>
+            <select className="crm-select crm-toolbar-select" value={role} onChange={(e) => setRole(e.target.value)} aria-label="Role">
+              <option value="">All roles</option>
+              {FILTERS.role.map((r) => <option key={r} value={r}>{r === 'developer' ? 'Developers' : r[0].toUpperCase() + r.slice(1)}</option>)}
+            </select>
+            <select className="crm-select crm-toolbar-select" value={department} onChange={(e) => setDepartment(e.target.value)} aria-label="Department">
+              <option value="">All departments</option>
+              {(catalog?.departments ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+            <select className="crm-select crm-toolbar-select" value={template} onChange={(e) => setTemplate(e.target.value)} aria-label="Permission template">
+              <option value="">All templates</option>
+              <option value="none">Custom (no template)</option>
+              {(catalog?.templates ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+            {members && !error && <ResultCount shown={rows.length} total={rows.length} noun="user" />}
+          </div>
 
-      {error && (
-        <div className="page-error" role="alert">
-          <span className="page-error-icon"><Icon name="alert" size={18} /></span>
-          <div><strong>Could not load users</strong><p>{error}</p></div>
-        </div>
-      )}
-
-      <section className="table-card">
-        <div className="table-wrapper">
-          <table className="um-people">
+          {error && (
+            <div className="page-error" role="alert">
+              <span className="page-error-icon"><Icon name="alert" size={18} /></span>
+              <div><strong>Could not load users</strong><p>{error}</p></div>
+              <button type="button" className="crm-btn crm-btn--secondary" onClick={load}>Try again</button>
+            </div>
+          )}
+        </>
+      }>
+        <div className="crm-table-scroll">
+          <table className="crm-table um-people">
             <thead>
               <tr>
                 <th>Name</th>
@@ -197,26 +197,17 @@ function PeopleTab({ catalog, adding, setAdding }) {
             </thead>
             <tbody>
               {!members && !error ? (
-                Array.from({ length: 5 }).map((_, i) => (
-                  <tr key={i} className="skeleton-row">
-                    <td><span className="skeleton skeleton-company" /></td>
-                    <td><span className="skeleton skeleton-gstin" /></td>
-                    <td><span className="skeleton skeleton-status" /></td>
-                    <td><span className="skeleton skeleton-pan" /></td>
-                    <td><span className="skeleton skeleton-status" /></td>
-                    <td><span className="skeleton skeleton-pan" /></td>
-                    <td><span className="skeleton skeleton-action" /></td>
-                  </tr>
-                ))
-              ) : rows.length === 0 ? (
+                <SkeletonRows rows={5} columns={7} />
+              ) : !members ? null : rows.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="empty-state">
-                    <div className="empty-title">{members?.length ? 'Nobody matches these filters' : 'No users yet'}</div>
-                    <div className="empty-copy">{members?.length ? 'Try a different search, or clear the filters.' : 'Add the first person with the Add user button.'}</div>
+                  <td colSpan="7" className="crm-empty-cell">
+                    <EmptyState icon="users" title={members.length ? 'Nobody matches these filters' : 'No users yet'}>
+                      {members.length ? 'Try a different search or clear the filters.' : 'People with access will appear here.'}
+                    </EmptyState>
                   </td>
                 </tr>
               ) : rows.map((m) => (
-                <tr key={m.user_id} className="um-row" onClick={() => navigate(`/users/${m.user_id}`)}>
+                <tr key={m.user_id} className="crm-row" onClick={() => navigate(`/users/${m.user_id}`)}>
                   <td>
                     <div className="um-person">
                       <UserAvatar member={m} />
@@ -257,7 +248,7 @@ function PeopleTab({ catalog, adding, setAdding }) {
             </tbody>
           </table>
         </div>
-      </section>
+      </RecordList>
 
       {adding && catalog && (
         <AddUserModal

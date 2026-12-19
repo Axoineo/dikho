@@ -11,6 +11,10 @@
 .set-nav {
   position: sticky;
   top: 0;
+  padding: 10px;
+  border: 1px solid var(--workspace-rule, var(--line));
+  border-radius: var(--crm-radius-md);
+  background: var(--surface);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -19,7 +23,7 @@
   margin: 14px 10px 4px;
   color: var(--muted);
   font-size: var(--crm-text-xs);
-  font-weight: 400;
+  font-weight: 500;
 }
 .set-nav-group:first-child { margin-top: 2px; }
 .set-nav-link {

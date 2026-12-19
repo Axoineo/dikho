@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAccess } from '../../lib/access'
 import { formatCount } from '../../lib/format'
 import { Icon } from '../../components/Icon'
-import { BulkBar, Cell, EmptyState, PageHeader, ResultCount, RowCheck, SearchField, SkeletonRows, SortHeader, Toast } from '../../components/crm/CrmUi'
+import { BulkBar, Cell, EmptyState, ListLoadError, RecordList, PageHeader, ResultCount, RowCheck, SearchField, SkeletonRows, SortHeader, Toast } from '../../components/crm/CrmUi'
 import { errorText } from '../parties/partyApi'
 import DeleteRows from './DeleteRows'
 import GroupDialog from './GroupDialog'
@@ -57,25 +57,27 @@ export default function GroupsPage({ of = LEDGER_GROUPS }) {
         {can(`${of.module}.create`) && <button type="button" className="crm-btn crm-btn--primary" onClick={() => setEditing({ group: null })}><Icon name="plus" size={17} /> New group</button>}
       </PageHeader>
 
-      {ticked.length > 0 ? (
-        <BulkBar count={ticked.length} noun="group" onClear={() => setChecked(new Set())}>
-          <button type="button" className="crm-btn crm-btn--secondary" onClick={() => setDeleting(ticked)}><Icon name="trash" size={16} /> Delete</button>
-        </BulkBar>
-      ) : (
-        <div className="crm-toolbar">
-          <SearchField value={search} onChange={setSearch} placeholder="Search by name or parent group" label="Search groups" />
-          {!loading && !error && <ResultCount shown={rows.length} total={rows.length} noun="group" filtered={Boolean(wanted)} />}
-        </div>
-      )}
+      <RecordList tools={
+        <>
+          {ticked.length > 0 ? (
+            <BulkBar count={ticked.length} noun="group" onClear={() => setChecked(new Set())}>
+              <button type="button" className="crm-btn crm-btn--secondary" onClick={() => setDeleting(ticked)}><Icon name="trash" size={16} /> Delete</button>
+            </BulkBar>
+          ) : (
+            <div className="crm-toolbar">
+              <SearchField value={search} onChange={setSearch} placeholder="Search by name or parent group" label="Search groups" />
+              {!loading && !error && <ResultCount shown={rows.length} total={rows.length} noun="group" filtered={Boolean(wanted)} />}
+            </div>
+          )}
 
-      {error && (
-        <div className="crm-note crm-note--danger" role="alert">
-          <Icon name="alert" size={17} />
-          <div><strong>Could not load groups.</strong> {error}</div>
-        </div>
-      )}
-
-      <section className="crm-card">
+          {error && (
+            <div className="crm-note crm-note--danger" role="alert">
+              <Icon name="alert" size={17} />
+              <div><strong>Could not load groups.</strong> {error}</div>
+            </div>
+          )}
+        </>
+      }>
         <div className="crm-table-scroll">
           <table className="crm-table">
             <thead>
@@ -94,7 +96,7 @@ export default function GroupsPage({ of = LEDGER_GROUPS }) {
               {loading ? <SkeletonRows rows={8} columns={can(`${of.module}.delete`) ? 4 : 3} /> : rows.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="crm-empty-cell">
-                    {error ? <EmptyState icon="listBullet" title="Nothing to show" action={<button type="button" className="crm-btn crm-btn--secondary" onClick={reload}>Try again</button>} />
+                    {error ? <ListLoadError onRetry={reload} />
                       : <EmptyState title="No groups match" action={<button type="button" className="crm-btn crm-btn--secondary" onClick={() => setSearch('')}>Clear search</button>} />}
                   </td>
                 </tr>
@@ -118,7 +120,7 @@ export default function GroupsPage({ of = LEDGER_GROUPS }) {
             </tbody>
           </table>
         </div>
-      </section>
+      </RecordList>
 
       {editing && (
         <GroupDialog of={of} groups={groups} group={editing.group} onClose={() => setEditing(null)}

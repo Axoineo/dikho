@@ -14,7 +14,7 @@ import { ConfirmDialog, PageHeader } from './CrmUi'
  * - `formRef`: for whoever has to find a field in it.
  * - `headerActions`: at the top right; `barActions`: more buttons beside Save.
  */
-export default function FormPage({ title, subtitle, onBack, onSave, onDelete, canRepeat, readOnly, dirty, busy, error, errorTitle = 'Could not save', problems = 0, formRef, headerActions, barActions, children }) {
+export default function FormPage({ className, title, subtitle, onBack, onSave, onDelete, canRepeat, readOnly, dirty, busy, error, errorTitle = 'Could not save', problems = 0, formRef, headerActions, barActions, children }) {
   const navigate = useNavigate()
   // Null, or where to once the changes are given up.
   const [leaving, setLeaving] = useState(null)
@@ -42,7 +42,7 @@ export default function FormPage({ title, subtitle, onBack, onSave, onDelete, ca
   }, [dirty])
 
   return (
-    <form ref={formRef} className="crm-page crm-sheet" noValidate onSubmit={(event) => { event.preventDefault(); if (!busy && !readOnly) onSave(false) }} aria-label={title}>
+    <form ref={formRef} className={`crm-page crm-sheet${className ? ` ${className}` : ''}`} noValidate onSubmit={(event) => { event.preventDefault(); if (!busy && !readOnly) onSave(false) }} aria-label={title}>
       <PageHeader title={title} subtitle={subtitle}>{headerActions}</PageHeader>
       {error && (
         <div className="crm-note crm-note--danger" role="alert" ref={errorRef}>
@@ -89,10 +89,12 @@ export function FormLoading({ title, error, onRetry, onBack }) {
   )
 }
 
-export function FormCard({ title, children }) {
+export function FormCard({ title, icon, headingRef, children }) {
   return (
     <section className="crm-card crm-sheet-card">
-      {title && <h2 className="crm-form-section-title">{title}</h2>}
+      {title && <h2 className="crm-form-section-title" ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
+        {icon && <Icon name={icon} size={17} />}{title}
+      </h2>}
       {children}
     </section>
   )

@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
 import { SearchableSelect } from '../../components/SearchableSelect'
 import { ConfirmDialog, Field, StatusPill, Toast } from '../../components/crm/CrmUi'
+import { DocumentActions, DocumentBar } from '../orders/DocumentActions'
 import FormPage, { FormCard, FormLoading } from '../../components/crm/FormPage'
 import { DocumentsField } from '../../components/crm/PartyFields'
 import { useAccess } from '../../lib/access'
@@ -113,6 +114,7 @@ function Form({ quote, copyOf, choices: loadedChoices, catalogue: loadedCatalogu
   const [open, setOpen] = useState(null)
   const [groups, setGroups] = useState(null)
   const [balance, setBalance] = useState(null)
+  const totalsHeading = useRef(null)
   const opened = useRef(false)
 
   const number = useOrderNumber({ document: QUOTE.key, order: quote, form })
@@ -223,9 +225,6 @@ function Form({ quote, copyOf, choices: loadedChoices, catalogue: loadedCatalogu
       </div>
     )
   }
-  const arrow = (to, icon, words) => (to
-    ? <Link className="crm-icon-btn crm-icon-btn--outline" to={`${QUOTE.path}/${to}`} aria-label={words} title={words}><Icon name={icon} size={16} /></Link>
-    : <span className="crm-icon-btn crm-icon-btn--outline" aria-disabled="true" title={words}><Icon name={icon} size={16} /></span>)
   const banks = choices.banks || []
   const savedFiles = (quote?.files || []).filter((row) => !removedFiles.includes(row))
   const progress = quote && {
@@ -239,21 +238,18 @@ function Form({ quote, copyOf, choices: loadedChoices, catalogue: loadedCatalogu
 
   return (
     <>
-      <FormPage
+      <FormPage className="record-editor document-editor"
         title={quote ? `Quote ${quote.quote_number}` : 'New quote'}
         subtitle={quote ? form.company : null}
         onBack={() => navigate(QUOTE.path)} onSave={save} canRepeat={!quote} readOnly={readOnly} dirty={dirty} busy={busy} error={error}
         problems={Object.keys(shown).length}
         headerActions={<>
           {state && <StatusPill tone={QUOTE_TONES[state]}>{quoteStateLabel(state)}</StatusPill>}
-          <span className="crm-flip">{arrow(neighbours.previous, 'chevron', 'Previous quote')}</span>
-          {arrow(neighbours.next, 'chevron', 'Next quote')}
-          {quote && <Link className="crm-btn crm-btn--secondary" to={`${QUOTE.path}/${quote.id}/print`}><Icon name="file" size={16} /> PDF</Link>}
-          {can('settings.manage') && choices.settings && (
-            <button type="button" className="crm-icon-btn crm-icon-btn--outline" onClick={() => setOpen('settings')} aria-label="Settings of quotes" title="Settings"><Icon name="sliders" size={16} /></button>
-          )}
+          <DocumentActions kind={QUOTE} record={quote} neighbours={neighbours}
+            onSettings={can('settings.manage') && choices.settings ? () => setOpen('settings') : null} />
         </>}
-        barActions={!readOnly && <button type="button" className="crm-btn crm-btn--secondary" disabled={busy} onClick={() => save(false, true)}>Save and print</button>}
+        barActions={<DocumentBar readOnly={readOnly} busy={busy} onPrint={() => save(false, true)} headingRef={totalsHeading}
+          label="Quote total" amount={totals.total} />}
       >
         {cancelled && <div className="crm-note" role="status"><Icon name="shield" size={17} /><div>This quote was cancelled on {formatDisplayDate(quote.cancelled_at)}. It stays to be looked up and can only be deleted.</div></div>}
         {closed && (
@@ -268,7 +264,7 @@ function Form({ quote, copyOf, choices: loadedChoices, catalogue: loadedCatalogu
         {copyOf && <div className="crm-note crm-note--info" role="status"><Icon name="copy" size={17} /><div>A copy of quote {copyOf.quote_number}. It gets a number of its own when you save it.</div></div>}
 
         {quote && !cancelled && (
-          <FormCard title="Invoiced">
+          <FormCard icon="invoice" title="Invoiced">
             <div className="crm-sum-list">
               <div><span>Quantity</span><strong>{formatCount(amounts.quantity)}</strong></div>
               <div><span>Billed</span><strong>{formatCount(amounts.billed)}</strong></div>
@@ -292,8 +288,8 @@ function Form({ quote, copyOf, choices: loadedChoices, catalogue: loadedCatalogu
           </FormCard>
         )}
 
-        <FormCard>
-          <div className="crm-grid crm-grid--4">
+        <FormCard title="Quote details" icon="file">
+          <div className="crm-grid crm-grid--4 document-details">
             <Field {...label('title', 'Title')}>
               <input {...text('title', TITLE_MAX)} list="quote-titles" placeholder={choices.settings?.title || 'Quotation'} />
               <datalist id="quote-titles">{QUOTE_TITLES.map((item) => <option key={item} value={item} />)}</datalist>
@@ -311,7 +307,7 @@ function Form({ quote, copyOf, choices: loadedChoices, catalogue: loadedCatalogu
           </div>
         </FormCard>
 
-        <FormCard title="Client">
+        <FormCard icon="clients" title="Client and delivery">
           <div className="crm-grid crm-grid--4">
             <Field className="crm-span-2" hint={shown.party || (clientFixed ? 'Invoices were made from this quote, so its client stays.' : balance === null ? null : `Current balance: ${balanceText(balance)}`)} hintTone={shown.party ? 'error' : undefined}>
               <div className="crm-with-add">
@@ -333,12 +329,12 @@ function Form({ quote, copyOf, choices: loadedChoices, catalogue: loadedCatalogu
           </div>
         </FormCard>
 
-        <OrderLines kind={QUOTE} form={form} amend={amend} totals={totals} shown={shown} catalogue={catalogue} salesLines={[]} readOnly={readOnly}
+        <OrderLines headingIcon="items" kind={QUOTE} form={form} amend={amend} totals={totals} shown={shown} catalogue={catalogue} salesLines={[]} readOnly={readOnly}
           onAddLedger={addLedger} onOpened={() => { opened.current = true }} onItemAdded={(item) => setCatalogue((old) => ({ ...old, items: [...old.items, item] }))} />
 
         <div className="crm-order-end">
           <div>
-            <FormCard title="Notes">
+            <FormCard icon="note" title="Terms and documents">
               <Field {...label('terms', 'Terms and conditions')}><textarea {...text('terms', TERMS_MAX)} className="crm-input crm-textarea" rows={6} /></Field>
               <Field {...label('bank_ledger_id', 'Bank account on the PDF')} hint={banks.length ? null : 'Add a bank account on the Ledgers page to print it here.'}>
                 <select id="quote-bank_ledger_id" className="crm-select" value={form.bank_ledger_id ?? ''} disabled={readOnly} onChange={(event) => put({ bank_ledger_id: event.target.value ? Number(event.target.value) : null })}>
@@ -357,7 +353,7 @@ function Form({ quote, copyOf, choices: loadedChoices, catalogue: loadedCatalogu
               </div>
             </FormCard>
           </div>
-          <OrderTotals form={form} amend={amend} totals={totals} shown={shown} ledgers={catalogue.ledgers} readOnly={readOnly} onAddLedger={addLedger} assessable />
+          <OrderTotals headingRef={totalsHeading} form={form} amend={amend} totals={totals} shown={shown} ledgers={catalogue.ledgers} readOnly={readOnly} onAddLedger={addLedger} assessable />
         </div>
       </FormPage>
 

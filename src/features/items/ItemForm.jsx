@@ -205,9 +205,9 @@ function Form({ choices: loadedChoices, item, source }) {
 
   return (
     <>
-      <FormPage title={record ? (mayEdit ? 'Edit item' : 'Item') : 'New item'} subtitle={record?.name} formRef={formRef} onBack={() => back()} onSave={save} canRepeat={!record} dirty={dirty} busy={busy} readOnly={!mayEdit}
+      <FormPage className="record-editor item-editor" title={record ? (mayEdit ? 'Edit item' : 'Item') : 'New item'} subtitle={record?.name} formRef={formRef} onBack={() => back()} onSave={save} canRepeat={!record} dirty={dirty} busy={busy} readOnly={!mayEdit}
         onDelete={record && can('items.delete') ? () => setDeleting(true) : null} error={error.text} errorTitle={error.title} problems={Object.keys(shown).length}>
-        <FormCard>
+        <FormCard title="Item details" icon="items">
           <div className="crm-grid crm-grid--3">
             {text('name', goods ? 'Item name' : 'Service name', {
               required: true, ref: nameRef, maxLength: ITEM_NAME_MAX,
@@ -242,32 +242,34 @@ function Form({ choices: loadedChoices, item, source }) {
           </div>
         </FormCard>
 
-        {goods && (
-          <FormCard title="SKU and re-order level">
-            <div className="crm-grid crm-grid--3">
-              <Field label="SKU" htmlFor="item-sku" hint={shown.sku || (form.sku.trim() && !canBarcode(form.sku.trim()) ? 'A barcode takes plain letters, digits and signs only.' : null)} hintTone={shown.sku ? 'error' : undefined}>
-                <div className="crm-with-text">
-                  <input id="item-sku" className="crm-input" value={form.sku} maxLength={SKU_MAX} autoComplete="off" aria-invalid={Boolean(shown.sku)} onChange={(event) => put({ sku: event.target.value })} />
-                  {mayEdit && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => put({ sku: newSku() })}>Generate</button>}
-                </div>
-              </Field>
-              {form.has_reorder && text('reorder_level', 'Re-order level', { inputMode: 'decimal', maxLength: 20, required: true })}
-              {form.has_reorder && whichUnit('reorder_in_second', 'Re-order unit')}
-            </div>
-            {form.sku.trim() && canBarcode(form.sku.trim()) && <div className="crm-form-add"><Barcode text={form.sku.trim()} /></div>}
-            <div className="crm-form-add"><CheckToggle checked={form.has_reorder} onChange={(has_reorder) => put({ has_reorder })}>Set a re-order level</CheckToggle></div>
-          </FormCard>
-        )}
+        <div className="item-extras">
+          {goods && (
+            <FormCard title="SKU and reorder level" icon="listNumber">
+              <div className="crm-grid crm-grid--3">
+                <Field label="SKU" htmlFor="item-sku" hint={shown.sku || (form.sku.trim() && !canBarcode(form.sku.trim()) ? 'A barcode takes plain letters, digits and signs only.' : null)} hintTone={shown.sku ? 'error' : undefined}>
+                  <div className="crm-with-text">
+                    <input id="item-sku" className="crm-input" value={form.sku} maxLength={SKU_MAX} autoComplete="off" aria-invalid={Boolean(shown.sku)} onChange={(event) => put({ sku: event.target.value })} />
+                    {mayEdit && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => put({ sku: newSku() })}>Generate</button>}
+                  </div>
+                </Field>
+                {form.has_reorder && text('reorder_level', 'Re-order level', { inputMode: 'decimal', maxLength: 20, required: true })}
+                {form.has_reorder && whichUnit('reorder_in_second', 'Re-order unit')}
+              </div>
+              {form.sku.trim() && canBarcode(form.sku.trim()) && <div className="crm-form-add"><Barcode text={form.sku.trim()} /></div>}
+              <div className="crm-form-add"><CheckToggle checked={form.has_reorder} onChange={(has_reorder) => put({ has_reorder })}>Set a re-order level</CheckToggle></div>
+            </FormCard>
+          )}
 
-        {(goods || record?.item_images?.length > 0) && (
-          <FormCard title="Images">
-            <ItemImages saved={(record?.item_images || []).filter((row) => !removed.some((gone) => gone.id === row.id))} files={files} readOnly={!mayEdit}
-              onAdd={(added, gone) => { setFiles((current) => [...(added[0].isMain ? current.filter((one) => !one.isMain) : current), ...added]); if (gone) setRemoved((current) => [...current, gone]) }}
-              onRemoveFile={(key) => setFiles((current) => current.filter((one) => one.key !== key))} onRemoveSaved={(row) => setRemoved((current) => [...current, row])} />
-          </FormCard>
-        )}
+          {(goods || record?.item_images?.length > 0) && (
+            <FormCard title="Images" icon="paperclip">
+              <ItemImages saved={(record?.item_images || []).filter((row) => !removed.some((gone) => gone.id === row.id))} files={files} readOnly={!mayEdit}
+                onAdd={(added, gone) => { setFiles((current) => [...(added[0].isMain ? current.filter((one) => !one.isMain) : current), ...added]); if (gone) setRemoved((current) => [...current, gone]) }}
+                onRemoveFile={(key) => setFiles((current) => current.filter((one) => one.key !== key))} onRemoveSaved={(row) => setRemoved((current) => [...current, row])} />
+            </FormCard>
+          )}
+        </div>
 
-        <FormCard title="GST details">
+        <FormCard title="GST details" icon="receipt">
           <div className="crm-form-add"><CheckToggle checked={form.gst_applicable} onChange={(gst_applicable) => put({ gst_applicable })}>GST is applicable</CheckToggle></div>
           {form.gst_applicable && (
             <div className="crm-grid crm-grid--4">
@@ -288,8 +290,8 @@ function Form({ choices: loadedChoices, item, source }) {
           )}
         </FormCard>
 
-        <FormCard title="Pricing">
-          <div className="crm-grid crm-grid--4">
+        <FormCard title="Pricing" icon="wallet">
+          <div className="crm-grid crm-grid--3">
             <Field label="Sale price is"><Segmented label="Sale price is" value={form.sale_with_gst} options={WITH_GST} onChange={(sale_with_gst) => put({ sale_with_gst })} /></Field>
             <Field label="Purchase price is"><Segmented label="Purchase price is" value={form.purchase_with_gst} options={WITH_GST} onChange={(purchase_with_gst) => put({ purchase_with_gst })} /></Field>
             {decimals('rate_decimals', 'Decimal places for rate')}
@@ -304,7 +306,7 @@ function Form({ choices: loadedChoices, item, source }) {
           )}
         </FormCard>
 
-        <FormCard title="Sale and purchase ledgers">
+        <FormCard title="Sale and purchase ledgers" icon="ledgers">
           <div className="crm-grid crm-grid--4">
             {pick('income_ledger_id', 'Income ledger', ledgerOptions('income', form.income_ledger_id), { required: true, onAdd: mayAddLedger ? () => addLedger('income', 'income_ledger_id') : null, addLabel: 'Add an income ledger' })}
             {whichUnit('income_in_second', 'Unit when selling')}
@@ -314,7 +316,7 @@ function Form({ choices: loadedChoices, item, source }) {
         </FormCard>
 
         {goods && (
-          <FormCard title="Opening stock">
+          <FormCard title="Opening stock" icon="items">
             <div className="crm-grid crm-grid--4">
               {whichUnit('opening_in_second', 'Quantity unit')}
               {text('opening_quantity', 'Quantity', { inputMode: 'decimal', maxLength: 20 })}

@@ -1,3 +1,4 @@
+import { PageHeader } from '../../components/crm/CrmUi'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
@@ -60,18 +61,14 @@ export default function EmailOverview() {
   }
 
   return (
-    <div className="em-page" style={{ paddingBottom: 96 }}>
-      <div className="page-header">
-        <div>
-          <h1>Email</h1>
-          <p>Your mailboxes and your team's, beside the clients and vendors they concern.</p>
-        </div>
+    <div className="em-page crm-page-inset" style={{ paddingBottom: 96 }}>
+      <PageHeader title="Email" subtitle="Personal and shared mailboxes for client and vendor conversations.">
         {hasMailbox && can('email_inbox.view') && (
-          <button type="button" className="em-btn em-btn-primary" onClick={() => navigate('/email/inbox')}>
+          <button type="button" className="crm-btn crm-btn--primary" onClick={() => navigate('/email/inbox')}>
             <Icon name="inbox" size={16} /> Open inbox
           </button>
         )}
-      </div>
+      </PageHeader>
 
       {error && <Banner tone="danger" title="Could not load your mailboxes">{error}</Banner>}
 

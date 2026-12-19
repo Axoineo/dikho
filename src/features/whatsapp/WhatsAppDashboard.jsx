@@ -73,10 +73,10 @@ export default function WhatsAppDashboard() {
   const hasCost = Boolean(showing?.templates?.some((t) => t.cost !== null && t.cost !== undefined))
 
   return (
-    <div className="wa-page">
-      <PageHeader title="WhatsApp" subtitle="How your messages are doing: delivery, reads, replies, failures and spend.">
+    <div className="wa-page crm-page-inset">
+      <PageHeader title="WhatsApp" subtitle="Delivery, reads, replies, failures and spend.">
         {can('campaigns.send') && (
-          <Link to="/whatsapp/campaigns/new" className="primary-button no-underline">
+          <Link to="/whatsapp/campaigns/new" className="crm-btn crm-btn--primary">
             <Icon name="plus" size={16} /> New campaign
           </Link>
         )}

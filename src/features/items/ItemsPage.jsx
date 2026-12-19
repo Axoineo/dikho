@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { useRecordColumns } from '../../components/crm/useRecordColumns'
 import { useAccess } from '../../lib/access'
 import { formatCount } from '../../lib/format'
-import { cellText, ITEM_COLUMNS, itemRow, KINDS, narrowItems, NO_ITEM_FILTERS, sortItems, STANDARD_COLUMNS } from '../../lib/itemRecord'
+import { cellText, ITEM_COLUMNS, itemRow, KINDS, narrowItems, NO_ITEM_FILTERS, sortItems } from '../../lib/itemRecord'
 import { itemWorkbook } from '../../lib/itemSheet'
 import { groupLabel } from '../../lib/ledgerRecord'
 import { preferredPageSize, useSettings } from '../../lib/settings'
 import { downloadXlsx } from '../../lib/xlsx'
+import { countViews } from '../../components/crm/countViews'
+import RecordTools from '../../components/crm/RecordTools'
 import { Icon } from '../../components/Icon'
 import {
-  BulkBar, Cell, EmptyState, PageHeader, Pagination, ResultCount, RowCheck, RowChevron, RowTitle, SearchField, SkeletonRows, SortHeader, StatusPill, Switch, Toast,
+  BulkBar, Cell, EmptyState, ActionTray, PageHeader, ListLoadError, RecordList, Pagination, RowCheck, RowChevron, RowTitle, SkeletonRows, SortHeader, StatusPill, Switch, Toast,
 } from '../../components/crm/CrmUi'
 import DeleteRows from '../ledgers/DeleteRows'
 import { errorText } from '../parties/partyApi'
@@ -19,19 +22,12 @@ import ItemImport from './ItemImport'
 import PrintBarcodes from './PrintBarcodes'
 
 const PAGE_SIZES = [10, 25, 50, 150]
+const STANDARD_COLUMNS = ['name', 'group', 'kind', 'unit', 'gst', 'salePrice']
+const WIDTHS = { name: 220, group: 128, unit: 72, gst: 86, kind: 86 }
 const COLUMNS_KEY = 'dikho-item-columns'
 const NONE = { items: [], choices: { groups: [], units: [], ledgers: [] } }
 // How the list was left, for whoever comes back from an item.
 let left = null
-
-function savedColumns() {
-  try {
-    const keys = JSON.parse(localStorage.getItem(COLUMNS_KEY))
-    return Array.isArray(keys) ? ['name', ...ITEM_COLUMNS.map((column) => column.key).filter((key) => key !== 'name' && keys.includes(key))] : STANDARD_COLUMNS
-  } catch {
-    return STANDARD_COLUMNS
-  }
-}
 
 /** Every item in one list. It is loaded whole, so any column can be searched and sorted. */
 export default function ItemsPage() {
@@ -49,7 +45,9 @@ export default function ItemsPage() {
   const [sort, setSort] = useState(start.sort || null)
   const [page, setPage] = useState(start.page || 1)
   const [pageSize, setPageSize] = useState(() => start.pageSize || preferredPageSize(PAGE_SIZES))
-  const [shown, setShown] = useState(savedColumns)
+  const { shown, applyColumns } = useRecordColumns({
+    store: COLUMNS_KEY, columns: ITEM_COLUMNS, standard: STANDARD_COLUMNS, locked: 'name', setFilters, setSort,
+  })
   const [checked, setChecked] = useState(() => new Set())
   // 'columns', 'import' or { deleting | printing: rows } while that window is open.
   const [open, setOpen] = useState(null)
@@ -73,12 +71,15 @@ export default function ItemsPage() {
   const { items, choices } = data
   const { groups } = choices
   const rows = useMemo(() => items.map((row) => itemRow(row, choices)), [items, choices])
-  const matching = useMemo(() => sortItems(narrowItems(rows, filters, groups), sort), [rows, filters, groups, sort])
+  const candidates = useMemo(() => narrowItems(rows, { ...filters, kind: '' }, groups), [rows, filters, groups])
+  const counts = useMemo(() => countViews(candidates, (row) => row.kind), [candidates])
+  const matching = useMemo(() => sortItems(filters.kind ? candidates.filter((row) => row.kind === filters.kind) : candidates, sort), [candidates, filters.kind, sort])
   const totalPages = Math.max(1, Math.ceil(matching.length / pageSize))
   const current = Math.min(page, totalPages)
   const visible = matching.slice((current - 1) * pageSize, current * pageSize)
   const ticked = visible.filter((row) => checked.has(row.id))
   const columns = ITEM_COLUMNS.filter((column) => shown.includes(column.key))
+    .map((column) => ({ ...column, width: WIDTHS[column.key] || column.width }))
   const may = { create: can('items.create'), edit: can('items.edit'), delete: can('items.delete'), export: can('items.export') }
   const columnCount = columns.length + 3
   // On a phone only the name and one price fit.
@@ -108,14 +109,6 @@ export default function ItemsPage() {
     setChecked(new Set())
   }
 
-  function applyColumns(keys) {
-    setShown(keys)
-    try { localStorage.setItem(COLUMNS_KEY, JSON.stringify(keys)) } catch { /* Private window: for this visit only. */ }
-    // A search in a column that is gone would hide rows without saying why.
-    setFilters((old) => ({ ...old, columns: Object.fromEntries(Object.entries(old.columns).filter(([key]) => keys.includes(key))) }))
-    if (sort && sort.column !== 'active' && !keys.includes(sort.column)) setSort(null)
-    setOpen(null)
-  }
   const exportRows = (chosen) => downloadXlsx(`Items ${new Date().toLocaleDateString('en-CA')}.xlsx`, itemWorkbook(chosen, choices))
   const openItem = (row) => navigate(`/items/${row.id}`)
 
@@ -127,50 +120,49 @@ export default function ItemsPage() {
   )
 
   return (
-    <div className="crm-page">
-      <PageHeader title="Items" subtitle="Goods and services you buy and sell, with their GST and prices.">
-        <button type="button" className="crm-btn crm-btn--secondary" onClick={() => navigate('/item-groups')}>Groups</button>
-        <button type="button" className="crm-btn crm-btn--secondary" onClick={() => navigate('/item-units')}>Units</button>
-        {may.create && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => setOpen('import')} disabled={loading || Boolean(error)}><Icon name="upload" size={16} /> Import</button>}
-        {may.export && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => exportRows(matching)} disabled={!matching.length} title={narrowed ? 'Exports the items this search and these filters match' : 'Exports every item'}><Icon name="download" size={16} /> Export</button>}
+    <div className="crm-page record-page items-page">
+      <PageHeader title="Items">
+        <ActionTray label="List actions">
+          <button type="button" className="crm-btn crm-btn--secondary" onClick={() => navigate('/item-groups')}><Icon name="groups" size={16} /> Groups</button>
+          <button type="button" className="crm-btn crm-btn--secondary" onClick={() => navigate('/item-units')}><Icon name="ruler" size={16} /> Units</button>
+          {may.create && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => setOpen('import')} disabled={loading || Boolean(error)}><Icon name="upload" size={16} /> Import</button>}
+          {may.export && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => exportRows(matching)} disabled={!matching.length} title={narrowed ? 'Exports the items this search and these filters match' : 'Exports every item'}><Icon name="download" size={16} /> Export</button>}
+        </ActionTray>
         {newButton}
       </PageHeader>
 
-      {ticked.length > 0 ? (
-        <BulkBar count={ticked.length} noun="item" onClear={() => setChecked(new Set())}>
-          <button type="button" className="crm-btn crm-btn--secondary" onClick={() => setOpen({ printing: ticked })}>Print barcodes</button>
-          {may.export && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => exportRows(ticked)}><Icon name="download" size={16} /> Export</button>}
-          {may.edit && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => changeStatus(ticked, true)}>Make active</button>}
-          {may.edit && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => changeStatus(ticked, false)}>Make inactive</button>}
-          {may.delete && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => setOpen({ deleting: ticked })}><Icon name="trash" size={16} /> Delete</button>}
-        </BulkBar>
-      ) : (
-        <div className="crm-toolbar">
-          <SearchField value={filters.search} onChange={(search) => narrow({ search })} placeholder="Search by name, group, SKU or HSN" label="Search items" />
-          <select className="crm-select crm-toolbar-select" aria-label="Status" value={filters.status} onChange={(event) => narrow({ status: event.target.value })}>
-            <option value="">Any status</option><option value="active">Active</option><option value="inactive">Inactive</option>
-          </select>
-          <select className="crm-select crm-toolbar-select" aria-label="Type" value={filters.kind} onChange={(event) => narrow({ kind: event.target.value })}>
-            <option value="">Any type</option>
-            {KINDS.map((kind) => <option key={kind.value} value={kind.value}>{kind.label}</option>)}
-          </select>
-          <select className="crm-select crm-toolbar-select" aria-label="Group" value={filters.group} onChange={(event) => narrow({ group: event.target.value })}>
-            <option value="">Any group</option>
-            {groups.map((group) => <option key={group.id} value={group.id}>{groupLabel(groups, group.id)}</option>)}
-          </select>
-          <button type="button" className="crm-btn crm-btn--secondary crm-hide-sm" onClick={() => setOpen('columns')}>Columns</button>
-          {!loading && !error && <ResultCount shown={matching.length} total={matching.length} noun="item" filtered={narrowed} />}
-        </div>
-      )}
+      <RecordList tools={
+        <>
+          {ticked.length > 0 ? (
+            <BulkBar count={ticked.length} noun="item" onClear={() => setChecked(new Set())}>
+              <button type="button" className="crm-btn crm-btn--secondary" onClick={() => setOpen({ printing: ticked })}>Print barcodes</button>
+              {may.export && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => exportRows(ticked)}><Icon name="download" size={16} /> Export</button>}
+              {may.edit && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => changeStatus(ticked, true)}>Make active</button>}
+              {may.edit && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => changeStatus(ticked, false)}>Make inactive</button>}
+              {may.delete && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => setOpen({ deleting: ticked })}><Icon name="trash" size={16} /> Delete</button>}
+            </BulkBar>
+          ) : (
+            <RecordTools noun="items" views={KINDS} view={filters.kind} viewLabel="Type" onView={(kind) => narrow({ kind })}
+              counts={loading || error ? null : counts} filters={filters} columns={columns} narrow={narrow}
+              placeholder="Search items or SKU" onColumns={() => setOpen('columns')} reset={narrowed ? () => narrow(NO_ITEM_FILTERS) : null}>
+              <select className="crm-select crm-toolbar-select" aria-label="Status" value={filters.status} onChange={(event) => narrow({ status: event.target.value })}>
+                <option value="">Any status</option><option value="active">Active</option><option value="inactive">Inactive</option>
+              </select>
+              <select className="crm-select crm-toolbar-select" aria-label="Group" value={filters.group} onChange={(event) => narrow({ group: event.target.value })}>
+                <option value="">Any group</option>
+                {groups.map((group) => <option key={group.id} value={group.id}>{groupLabel(groups, group.id)}</option>)}
+              </select>
+            </RecordTools>
+          )}
 
-      {(error || actionError) && (
-        <div className="crm-note crm-note--danger" role="alert">
-          <Icon name="alert" size={17} />
-          <div><strong>{error ? 'Could not load items.' : 'That did not work.'}</strong> {error || actionError}</div>
-        </div>
-      )}
-
-      <section className="crm-card">
+          {(error || actionError) && (
+            <div className="crm-note crm-note--danger" role="alert">
+              <Icon name="alert" size={17} />
+              <div><strong>{error ? 'Could not load items.' : 'That did not work.'}</strong> {error || actionError}</div>
+            </div>
+          )}
+        </>
+      }>
         <div className="crm-table-scroll">
           <table className="crm-table crm-table--wide" style={{ '--crm-table-min': `${columns.reduce((sum, column) => sum + column.width, 40 + 72 + 116)}px` }}>
             <thead>
@@ -186,22 +178,13 @@ export default function ItemsPage() {
                 <SortHeader column="active" sort={sort} onSort={(next) => { setSort(next); goTo(1) }} className="crm-hide-sm" style={{ width: '72px' }}>Status</SortHeader>
                 <th className="crm-col-acts crm-col-acts--3" aria-label="Actions" />
               </tr>
-              <tr className="crm-col-search crm-hide-sm">
-                <th />
-                {columns.map(({ key, head }) => (
-                  <th key={key} className={key === 'name' ? 'crm-col-name' : undefined}>
-                    <input value={filters.columns[key] || ''} aria-label={`Search ${head}`} autoComplete="off" onChange={(event) => narrow({ columns: { ...filters.columns, [key]: event.target.value } })} />
-                  </th>
-                ))}
-                <th /><th />
-              </tr>
             </thead>
             <tbody>
               {loading ? <SkeletonRows rows={8} columns={columnCount} /> : visible.length === 0 ? (
                 <tr>
                   <td colSpan={columnCount} className="crm-empty-cell">
                     {error ? (
-                      <EmptyState icon="listBullet" title="Nothing to show" action={<button type="button" className="crm-btn crm-btn--secondary" onClick={reload}>Try again</button>} />
+                      <ListLoadError onRetry={reload} />
                     ) : narrowed ? (
                       <EmptyState title="No items match" action={<button type="button" className="crm-btn crm-btn--secondary" onClick={() => narrow(NO_ITEM_FILTERS)}>Clear search and filters</button>}>Try part of the name, or another group.</EmptyState>
                     ) : (
@@ -213,8 +196,12 @@ export default function ItemsPage() {
                 <tr key={row.id} className={`crm-row${checked.has(row.id) ? ' is-checked' : ''}`} onClick={() => openItem(row)}>
                   <td className="crm-col-check crm-hide-sm"><RowCheck label={`Select ${row.name}`} checked={checked.has(row.id)} onChange={(on) => tick([row.id], on)} /></td>
                   {columns.map((column) => (
-                    <td key={column.key} className={`${column.money || column.number ? 'crm-num' : ''}${column.key === 'name' ? ' crm-col-name' : column.key === onPhone ? '' : ' crm-hide-sm'}`}>
-                      {column.key === 'name' ? <RowTitle name={row.name} onOpen={() => openItem(row)} /> : <Cell mono={column.mono || column.money || column.number} main={cellText(column, row)} title={cellText(column, row)} />}
+                    <td key={column.key} className={`${column.money || column.number ? 'crm-num' : ''}${column.key === 'name' ? ' crm-col-name' : column.key === onPhone ? ' record-amount' : ' crm-hide-sm'}`}>
+                      {column.key === 'name' ? <div className="record-identity">
+                        <span className="record-symbol"><Icon name={row.kind === 'service' ? 'journal' : 'items'} size={17} /></span>
+                        <RowTitle name={row.name} sub={row.sku && !shown.includes('sku') ? row.sku : undefined} onOpen={() => openItem(row)} />
+                        <span className="record-mobile-meta">{[row.group, row.active ? 'Active' : 'Inactive'].filter(Boolean).join(' · ')}</span>
+                      </div> : <Cell mono={column.mono || column.money || column.number} main={cellText(column, row)} title={cellText(column, row)} />}
                     </td>
                   ))}
                   <td className="crm-hide-sm">
@@ -238,9 +225,9 @@ export default function ItemsPage() {
           <Pagination page={current} totalPages={totalPages} start={matching.length === 0 ? 0 : (current - 1) * pageSize + 1} end={Math.min(current * pageSize, matching.length)} total={matching.length}
             pageSize={pageSize} pageSizes={PAGE_SIZES} onPage={goTo} onPageSize={(size) => { setPageSize(size); goTo(1) }} />
         )}
-      </section>
+      </RecordList>
 
-      {open === 'columns' && <ColumnsDialog columns={ITEM_COLUMNS} shown={shown} standard={STANDARD_COLUMNS} locked="name" onClose={() => setOpen(null)} onApply={applyColumns} />}
+      {open === 'columns' && <ColumnsDialog columns={ITEM_COLUMNS} shown={shown} standard={STANDARD_COLUMNS} locked="name" onClose={() => setOpen(null)} onApply={(keys) => { applyColumns(keys); setOpen(null) }} />}
       {open === 'import' && <ItemImport choices={choices} canUpdate={may.edit} onClose={() => setOpen(null)} onImported={reload} />}
       {open?.printing && <PrintBarcodes rows={open.printing} onClose={() => setOpen(null)} />}
       {open?.deleting && (

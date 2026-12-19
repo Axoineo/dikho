@@ -61,3 +61,4 @@ Create a superseding ADR so the decision history remains understandable.
 - [0016: Sales and purchase orders worked out in the database, as in HisabKitab](0016-orders-like-hisabkitab.md)
 - [0017: Tax invoices in the books, editable with history, as in HisabKitab](0017-invoices-like-hisabkitab.md)
 - [0018: Estimates and quotes, billed by invoices, as in HisabKitab](0018-quotes-like-hisabkitab.md)
+- [0019. Shared web CRM navigation and page structure](0019-crm-workspace.md)

@@ -1,7 +1,7 @@
-// Building blocks for the CRM modules (Clients, Vendors, Sales Orders,
-// Purchase Orders), so the four pages share one header, table, panel and form
-// instead of each carrying its own copy. Styles: ./crm.css.
+// Shared workspace patterns for the authenticated CRM. Styles live in crm.css.
 import { useEffect, useId, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import { pageIcon } from '../workspaceNavigation'
 import { Icon } from '../Icon'
 import { formatCount } from '../../lib/format'
 import { useEscape } from '../../lib/useEscape'
@@ -26,14 +26,34 @@ function initials(name) {
 /* ── Page frame ────────────────────────────────────────────────────────── */
 
 export function PageHeader({ title, subtitle, children }) {
+  const { pathname } = useLocation()
+  const icon = pageIcon(pathname)
   return (
     <header className="crm-header">
-      <div>
-        <h1 className="crm-title">{title}</h1>
-        {subtitle && <p className="crm-subtitle">{subtitle}</p>}
+      <div className="crm-heading">
+        {icon && <span className="crm-module-icon"><Icon name={icon} size={23} /></span>}
+        <div>
+          <h1 className="crm-title">{title}</h1>
+          {subtitle && <p className="crm-subtitle">{subtitle}</p>}
+        </div>
       </div>
       {children && <div className="crm-header-actions">{children}</div>}
     </header>
+  )
+}
+
+/** Related secondary actions. Keep primary and destructive commands outside. */
+export function ActionTray({ label, children }) {
+  return <div className="crm-action-tray" role="group" aria-label={label}>{children}</div>
+}
+
+/** Filters, selection and feedback stay above the scrolling records. */
+export function RecordList({ tools, children }) {
+  return (
+    <section className="crm-card crm-records">
+      <div className="crm-list-tools">{tools}</div>
+      {children}
+    </section>
   )
 }
 
@@ -63,7 +83,7 @@ export function SearchField({ value, onChange, placeholder, label, inputRef, chi
 
 /** "42 clients", or "3 of 42 clients" when a search narrows the list. */
 export function ResultCount({ shown, total, noun, plural, filtered }) {
-  const word = total === 1 ? noun : (plural || `${noun}s`)
+  const word = (filtered ? shown : total) === 1 ? noun : (plural || `${noun}s`)
   if (filtered) return <span className="crm-count"><strong>{formatCount(shown)}</strong> matching {word}</span>
   return <span className="crm-count"><strong>{formatCount(total)}</strong> {word}</span>
 }
@@ -251,6 +271,14 @@ export function MaskedValue({ value, label }) {
         </button>
       )}
     </span>
+  )
+}
+
+/** The specific error is displayed above the grid, in the list tools. */
+export function ListLoadError({ onRetry }) {
+  return (
+    <EmptyState icon="alert" title="Records unavailable"
+      action={<button type="button" className="crm-btn crm-btn--secondary" onClick={onRetry}><Icon name="retry" size={16} /> Try again</button>} />
   )
 }
 

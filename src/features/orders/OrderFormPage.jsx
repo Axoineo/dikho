@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
 import { SearchableSelect } from '../../components/SearchableSelect'
 import { CheckToggle, ConfirmDialog, Disclosure, Field, StatusPill, Toast } from '../../components/crm/CrmUi'
+import { DocumentActions, DocumentBar } from './DocumentActions'
 import FormPage, { FormCard, FormLoading } from '../../components/crm/FormPage'
 import { DocumentsField } from '../../components/crm/PartyFields'
 import { useAccess } from '../../lib/access'
@@ -88,6 +89,7 @@ function Form({ kind, order, copyOf, quote: forQuote, choices: loadedChoices, ca
   const navigate = useNavigate()
   const location = useLocation()
   const purchase = isPurchase(kind)
+  const totalsHeading = useRef(null)
   const [choices, setChoices] = useState(loadedChoices)
   const [catalogue, setCatalogue] = useState({ ...loadedCatalogue, ledgers: loadedChoices.ledgers })
   const [parties, setParties] = useState(loadedParties)
@@ -277,29 +279,26 @@ function Form({ kind, order, copyOf, quote: forQuote, choices: loadedChoices, ca
       </div>
     )
   }
-  const arrow = (to, icon, words) => (to
-    ? <Link className="crm-icon-btn crm-icon-btn--outline" to={`${kind.path}/${to}`} aria-label={words} title={words}><Icon name={icon} size={16} /></Link>
-    : <span className="crm-icon-btn crm-icon-btn--outline" aria-disabled="true" title={words}><Icon name={icon} size={16} /></span>)
   const banks = choices.banks || []
   const savedFiles = (order?.files || []).filter((row) => !removedFiles.includes(row))
+
+  const showSaved = readOnly && oldTotal !== null
 
   return (
     <>
       <FormPage
+        className="record-editor document-editor"
         title={order ? `${capital(kind.one)} ${order.order_number || ''}`.trim() : `New ${kind.one}`}
         subtitle={order ? form.company : null}
         onBack={() => navigate(kind.path)} onSave={save} canRepeat={!order} readOnly={readOnly} dirty={dirty} busy={busy} error={error}
         problems={Object.keys(shown).length}
         headerActions={<>
           {state && <StatusPill tone={STATE_TONES[state]}>{stateLabel(state)}</StatusPill>}
-          <span className="crm-flip">{arrow(neighbours.previous, 'chevron', `Previous ${kind.one}`)}</span>
-          {arrow(neighbours.next, 'chevron', `Next ${kind.one}`)}
-          {order && <Link className="crm-btn crm-btn--secondary" to={`${kind.path}/${order.id}/print`}><Icon name="file" size={16} /> PDF</Link>}
-          {can('settings.manage') && choices.settings && (
-            <button type="button" className="crm-icon-btn crm-icon-btn--outline" onClick={() => setOpen('settings')} aria-label={`Settings of ${kind.many}`} title="Settings"><Icon name="sliders" size={16} /></button>
-          )}
+          <DocumentActions kind={kind} record={order} neighbours={neighbours}
+            onSettings={can('settings.manage') && choices.settings ? () => setOpen('settings') : null} />
         </>}
-        barActions={!readOnly && <button type="button" className="crm-btn crm-btn--secondary" disabled={busy} onClick={() => save(false, true)}>Save and print</button>}
+        barActions={<DocumentBar readOnly={readOnly} busy={busy} onPrint={() => save(false, true)} headingRef={totalsHeading}
+          label={showSaved ? 'Saved total' : changesTotal ? 'Recalculated total' : 'Order total'} amount={showSaved ? oldTotal : totals.total} />}
       >
         {ended && (
           <div className="crm-note" role="status">
@@ -319,8 +318,8 @@ function Form({ kind, order, copyOf, quote: forQuote, choices: loadedChoices, ca
         {forQuote && <div className="crm-note crm-note--info" role="status"><Icon name="copy" size={17} /><div>From quote {forQuote.quote_number}: its client, lines and charges. A discount on a line of the quote is taken off its price here. Check them before you save.</div></div>}
         {copyOf && <div className="crm-note crm-note--info" role="status"><Icon name="copy" size={17} /><div>A copy of {kind.one} {copyOf.order_number}. It gets a number of its own when you save it.{form.layout === 'item' && form.lines.some((line) => line.name && !line.item_id) ? ' Lines from before there were items need an item chosen: a copy makes new lines.' : ''}</div></div>}
 
-        <FormCard>
-          <div className="crm-grid crm-grid--4">
+        <FormCard title="Order details" icon="file">
+          <div className="crm-grid crm-grid--4 document-details">
             <Field {...label('title', 'Title')}><input {...text('title', TITLE_MAX)} placeholder={choices.settings?.title || capital(kind.one)} /></Field>
             <OrderNumber number={number} document={kind.key} label={kind.number} id="order-number" form={form} problem={shown.order_number} onType={(value) => put({ order_number: value })} />
             <Field {...label('order_date', 'Date', true)}><input type="date" {...text('order_date')} /></Field>
@@ -335,7 +334,7 @@ function Form({ kind, order, copyOf, quote: forQuote, choices: loadedChoices, ca
           </div>
         </FormCard>
 
-        <FormCard title={purchase ? 'Vendor' : 'Client'}>
+        <FormCard icon={purchase ? 'vendors' : 'clients'} title={purchase ? 'Vendor and delivery' : 'Client and delivery'}>
           <div className="crm-grid crm-grid--4">
             <Field className="crm-span-2" hint={shown.party || (balance === null ? null : `Current balance: ${balanceText(balance)}`)} hintTone={shown.party ? 'error' : undefined}>
               <div className="crm-with-add">
@@ -365,7 +364,7 @@ function Form({ kind, order, copyOf, quote: forQuote, choices: loadedChoices, ca
             {!purchase && <div className="crm-span-2">{addressBox('shipping', 'Deliver to', 'Same as the billing address')}</div>}
             {purchase && (
               <div className="crm-span-2">
-                <SearchableSelect label="For sales order" value={form.sales_order_id} options={salesOptions} onChange={chooseSalesOrder} placeholder="Not for a sales order" searchPlaceholder="Search sales orders" />
+                <SearchableSelect label="For sales order" value={form.sales_order_id} options={salesOptions} onChange={chooseSalesOrder} placeholder="None" searchPlaceholder="Search sales orders" />
               </div>
             )}
           </div>
@@ -374,12 +373,12 @@ function Form({ kind, order, copyOf, quote: forQuote, choices: loadedChoices, ca
           )}
         </FormCard>
 
-        <OrderLines kind={kind} form={form} amend={amend} totals={totals} shown={shown} catalogue={catalogue} salesLines={salesLines} readOnly={readOnly}
+        <OrderLines headingIcon="items" kind={kind} form={form} amend={amend} totals={totals} shown={shown} catalogue={catalogue} salesLines={salesLines} readOnly={readOnly}
           onAddLedger={addLedger} onOpened={() => { opened.current = true }} onItemAdded={(item) => setCatalogue((old) => ({ ...old, items: [...old.items, item] }))} />
 
         <div className="crm-order-end">
           <div>
-            <FormCard title="Notes">
+            <FormCard icon="note" title="Terms and documents">
               <Field {...label('terms', 'Terms and conditions')}><textarea {...text('terms', TERMS_MAX)} className="crm-input crm-textarea" rows={6} /></Field>
               {!purchase && (
                 <Field {...label('bank_ledger_id', 'Bank account on the PDF')} hint={banks.length ? null : 'Add a bank account on the Ledgers page to print it here.'}>
@@ -400,7 +399,7 @@ function Form({ kind, order, copyOf, quote: forQuote, choices: loadedChoices, ca
               </div>
             </FormCard>
             {margin && (
-              <FormCard title="Margin">
+              <FormCard title="Margin" icon="trend">
                 <div className="crm-sum-list">
                   <div><span>Sold for, before tax</span><strong>{formatRupees(margin.sold)}</strong></div>
                   <div><span>Bought for, before tax</span><strong>{formatRupees(margin.bought)}</strong></div>
@@ -410,7 +409,7 @@ function Form({ kind, order, copyOf, quote: forQuote, choices: loadedChoices, ca
               </FormCard>
             )}
           </div>
-          <OrderTotals form={form} amend={amend} totals={totals} shown={shown} ledgers={catalogue.ledgers} readOnly={readOnly} onAddLedger={addLedger} />
+          <OrderTotals headingRef={totalsHeading} recalculated={changesTotal} form={form} amend={amend} totals={totals} shown={shown} ledgers={catalogue.ledgers} readOnly={readOnly} onAddLedger={addLedger} />
         </div>
 
         <FormCard>

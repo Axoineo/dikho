@@ -1,0 +1,161 @@
+/* Browsing orders, invoices, quotes, items and ledgers. */
+.record-page .crm-title { font-size: 1.5rem; letter-spacing: -.025em; }
+.record-page .crm-header-actions > .crm-btn--primary { height: 36px; padding-inline: 15px; }
+.record-page .crm-action-tray > .crm-btn { height: 34px; padding-inline: 13px; }
+.record-page .crm-records { box-shadow: 0 2px 5px rgba(12, 36, 74, .035); }
+.record-page .crm-list-tools { padding: 14px 18px; gap: 14px; }
+.record-views {
+  display: flex;
+  gap: 22px;
+  overflow-x: auto;
+  margin: -14px -18px 0;
+  padding-inline: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.record-views button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 15px 2px 13px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  font: inherit;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.record-views button:hover, .record-views button[aria-pressed=true] { color: var(--brand-ink); }
+.record-views button[aria-pressed=true] { border-bottom-color: var(--brand-blue); }
+.record-views button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -4px; }
+.record-views span {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--crm-subtle);
+  font-size: var(--crm-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.record-views button[aria-pressed=true] span,
+.record-controls button[aria-expanded=true] { background: var(--brand-blue-soft); color: var(--brand-ink); }
+.record-finder { display: contents; }
+.record-controls { order: 1; display: flex; align-items: center; gap: 8px; }
+.record-controls svg { color: var(--muted); }
+.record-filters {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
+  border-top: 1px solid var(--line-soft);
+  padding-top: 12px;
+}
+.record-page .crm-search { margin-right: auto; max-width: 390px; }
+.record-page .crm-search input { text-overflow: ellipsis; }
+.record-page .crm-table-scroll {
+  overscroll-behavior-y: auto;
+  max-height: max(300px, 100vh - 298px);
+  max-height: max(300px, 100dvh - 298px);
+}
+.document-page .crm-table-scroll { max-height: max(280px, 100vh - 366px); max-height: max(280px, 100dvh - 366px); }
+.record-page .crm-row-link { color: var(--brand-ink); }
+.record-page .crm-table .crm-num { padding-inline: 8px; }
+.record-page .crm-table .crm-num .crm-cell-main { font-size: var(--crm-text-md); letter-spacing: 0; }
+.record-page .record-amount .crm-cell-main { font-weight: 500; color: var(--crm-strong); }
+.record-page .crm-status { gap: 5px; padding-inline: 7px; }
+.record-page .crm-status::before { content: ""; flex: none; width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
+.record-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.record-identity .crm-entity { min-width: 0; }
+.record-symbol {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: var(--brand-blue-soft);
+  color: var(--brand-ink);
+  border-radius: var(--crm-radius-sm);
+}
+.record-mobile-meta, .record-mobile-state { display: none; }
+.record-totals {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  padding: 11px 18px;
+  background: var(--crm-head-bg);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--crm-text-sm);
+}
+.record-totals small { display: block; font-size: inherit; margin-top: 3px; }
+.record-totals dl { margin: 0 0 0 auto; display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: flex-end; }
+.record-totals dl > div { text-align: right; min-width: 100px; }
+.record-totals dd {
+  margin: 3px 0 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--crm-strong);
+  font-size: var(--crm-text-lg);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.record-totals dl > div:last-child dd { color: var(--brand-ink); }
+@media (min-width: 761px) {
+  .record-page .record-view-select { display: none; }
+  .record-page .crm-toolbar :is(.crm-search, .crm-select, .crm-btn, .crm-input) { height: 34px; }
+  .record-page .crm-toolbar .crm-select { max-width: 170px; }
+  .record-page .crm-search { flex-basis: 190px; }
+  .ledgers-page .crm-toolbar .crm-select { max-width: 142px; }
+  .record-page .crm-table-scroll { container-type: inline-size; scroll-padding-inline: 146px 80px; }
+  .record-page .crm-table td { height: 52px; }
+  [data-density=compact] .record-page .crm-table td { height: 40px; }
+  .record-page .crm-table--wide .crm-col-name { box-shadow: none; }
+  .record-page .crm-table .crm-col-acts {
+    position: sticky;
+    right: 0;
+    width: 80px;
+    padding-inline: 4px;
+    background: var(--surface);
+    box-shadow: -1px 0 var(--line-soft);
+  }
+  .items-page .crm-table .crm-col-acts { width: 116px; }
+  .record-page .crm-table th.crm-col-acts { z-index: 3; background: var(--crm-head-bg); }
+  .record-page .crm-row:hover .crm-col-acts { background: linear-gradient(var(--crm-hover), var(--crm-hover)), var(--surface); }
+  .record-page .crm-row.is-checked .crm-col-acts { background: linear-gradient(var(--crm-selected), var(--crm-selected)), var(--surface); }
+  .record-page .crm-table .crm-empty-cell > * { position: sticky; left: 0; max-width: 100cqi; }
+  .record-page .record-caption { display: block; margin-top: 2px; font-size: var(--crm-text-sm); color: var(--muted); }
+  .document-page .crm-table :is(td, th):not(.crm-col-check, .crm-col-acts) { padding-inline: 8px; }
+}
+@media (max-width: 760px) {
+  .record-page .crm-title { font-size: 1.2rem; }
+  .record-page .crm-action-tray > .crm-btn { padding-inline: 8px; height: 40px; }
+  .record-page .crm-header-actions > .crm-btn--primary { height: 40px; padding-inline: 10px; }
+  .record-page .crm-list-tools { padding: 10px; gap: 10px; }
+  .record-views { display: none; }
+  .record-page .crm-toolbar > * { min-width: 0; }
+  .record-page .crm-toolbar .crm-toolbar-select { width: 100%; }
+  .record-page .crm-search, .record-controls, .record-page .crm-toolbar-choice:not(.is-switch) { max-width: none; margin: 0; }
+  .record-page .crm-toolbar .crm-input.crm-toolbar-select { width: 100%; height: 40px; }
+  .record-page .crm-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .record-finder { display: flex; gap: 8px; align-items: center; grid-column: 1 / -1; }
+  .record-page .crm-toolbar .crm-search { flex: 1; }
+  .record-controls { gap: 6px; }
+  .record-controls > .crm-btn { min-width: 40px; padding-inline: 6px; }
+  .record-controls > .crm-btn span { display: none; }
+  .record-page .crm-toolbar > .crm-toolbar-select:nth-child(even):last-child,
+  .ledgers-page .crm-toolbar .crm-toolbar-choice { grid-column: 1 / -1; }
+  .record-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .record-page .crm-table-scroll { max-height: none; }
+  .record-page .crm-table .crm-col-name { padding-inline: 10px 3px; }
+  .record-page .crm-table th.crm-num { width: 115px !important; }
+  .record-page .record-amount .crm-cell-main { white-space: normal; overflow-wrap: anywhere; }
+  .record-mobile-state { display: block; margin-top: 4px; }
+  .record-mobile-state .crm-status { font-size: 11px; padding-inline: 5px; }
+  .record-mobile-state .crm-status::before, .record-symbol { display: none; }
+  .record-identity { display: grid; gap: 2px; }
+  .record-mobile-meta { overflow: hidden; display: block; color: var(--muted); font-size: var(--crm-text-sm); white-space: nowrap; text-overflow: ellipsis; }
+  .record-totals { padding: 12px; }
+  .record-totals dl { width: 100%; gap: 10px; }
+  .record-totals dl > div { min-width: 0; flex: 1 1 40%; text-align: left; }
+  .record-totals dd { font-size: var(--crm-text-md); }
+  .ledgers-page .record-identity .crm-cell-sub { display: none; }
+}

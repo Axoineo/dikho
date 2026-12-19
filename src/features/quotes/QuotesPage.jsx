@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
 import {
-  BulkBar, Cell, ConfirmDialog, EmptyState, PageHeader, Pagination, ResultCount, RowCheck, RowChevron, RowTitle, SearchField, SkeletonRows, SortHeader, StatusPill, Toast,
+  BulkBar, ConfirmDialog, ActionTray, PageHeader, RecordList, Pagination, Toast,
 } from '../../components/crm/CrmUi'
+import { useRecordColumns } from '../../components/crm/useRecordColumns'
 import { useAccess } from '../../lib/access'
-import { formatCount, formatRupees } from '../../lib/format'
+import { formatCount } from '../../lib/format'
 import { INVOICE } from '../../lib/invoiceRecord'
-import { narrowOrders, orderCell, orderSums, periodDates, PERIODS, SALES, sortOrders } from '../../lib/orderRecord'
-import { QUOTE, quoteColumns, quoteQuantities, QUOTE_STATES, QUOTE_TONES, quoteState, quoteStateLabel, quoteWorkbook } from '../../lib/quoteRecord'
+import { orderCell, periodDates, SALES } from '../../lib/orderRecord'
+import { QUOTE, quoteColumns, quoteQuantities, QUOTE_STATES, QUOTE_TONES, quoteState, quoteWorkbook } from '../../lib/quoteRecord'
 import { preferredPageSize, useSettings } from '../../lib/settings'
 import { today } from '../../lib/voucherRecord'
 import { downloadXlsx } from '../../lib/xlsx'
@@ -17,21 +18,18 @@ import DeleteRows from '../ledgers/DeleteRows'
 import { RowMenu } from '../orders/OrdersPage'
 import { errorText } from '../parties/partyApi'
 import { deleteQuotes, fetchQuotes, setQuoteState } from './quoteApi'
+import { defaultPeriod, documentColumns, useDocumentRows } from '../orders/useDocumentRows'
+import { DocumentGrid, DocumentTools } from '../orders/DocumentList'
 
 const PAGE_SIZES = [10, 25, 50, 150]
 const NO_FILTERS = { search: '', state: '', stage: '', columns: {} }
+const STANDARD = ['order_number', 'company', 'order_date', 'valid_until', 'sub_total', 'total']
 const STORE = 'dikho-quote-columns'
 // How the list was left, for whoever comes back from a quote.
 let left = {}
 
-function savedColumns(columns) {
-  try {
-    const keys = JSON.parse(localStorage.getItem(STORE))
-    if (Array.isArray(keys)) return ['order_number', ...columns.map((column) => column.key).filter((key) => key !== 'order_number' && keys.includes(key))]
-  } catch { /* Private window: the standard ones. */ }
-  return columns.filter((column) => column.standard).map((column) => column.key)
-}
 // The order list's helpers read these names.
+const stateOf = (row, day) => quoteState(row, row.progress, day)
 const asOrder = (row) => ({ ...row, order_number: row.quote_number, order_date: row.quote_date, company: row.party_name })
 
 // What each change is called, for the question and the notice.
@@ -48,9 +46,9 @@ export default function QuotesPage() {
   const location = useLocation()
   useSettings()
   const day = today()
-  const allColumns = useMemo(() => quoteColumns(), [])
+  const allColumns = useMemo(() => documentColumns(quoteColumns(), STANDARD), [])
   const [start] = useState(() => (location.state?.back !== false && left) || {})
-  const [period, setPeriod] = useState(start.period || { value: 'year', from: '', to: '' })
+  const [period, setPeriod] = useState(start.period || defaultPeriod)
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -60,7 +58,10 @@ export default function QuotesPage() {
   const [sort, setSort] = useState(start.sort || null)
   const [page, setPage] = useState(start.page || 1)
   const [pageSize, setPageSize] = useState(() => start.pageSize || preferredPageSize(PAGE_SIZES))
-  const [shown, setShown] = useState(() => savedColumns(allColumns))
+  const standard = allColumns.filter((column) => column.standard).map((column) => column.key)
+  const { shown, applyColumns } = useRecordColumns({
+    store: STORE, columns: allColumns, standard, locked: 'order_number', setFilters, setSort,
+  })
   const [checked, setChecked] = useState(() => new Set())
   // 'columns', { deleting: rows }, { state: 'close' | 'reopen' | 'cancel', rows }.
   const [open, setOpen] = useState(null)
@@ -83,25 +84,18 @@ export default function QuotesPage() {
   useEffect(() => { left = { period, filters, sort, page, pageSize } }, [period, filters, sort, page, pageSize])
   useEffect(() => { if (location.state) navigate(QUOTE.path, { replace: true, state: null }) }, [location.state, navigate])
 
-  const stateOf = (row) => quoteState(row, row.progress, day)
-  const columns = allColumns.filter((column) => shown.includes(column.key))
-  const matching = useMemo(() => {
-    const found = narrowOrders(rows, { ...filters, state: '', stage: '' }, columns, day).filter((row) => !filters.state || quoteState(row, row.progress, day) === filters.state)
-    if (sort?.column !== 'state') return sortOrders(found, sort, columns, day)
-    const order = QUOTE_STATES.map((item) => item.value)
-    return sortOrders(found, null, columns, day).sort((a, b) => (order.indexOf(quoteState(a, a.progress, day)) - order.indexOf(quoteState(b, b.progress, day))) * (sort.ascending ? 1 : -1))
-  }, [rows, filters, columns, sort, day])
-  // Cancelled quotes are not added up.
-  const sums = useMemo(() => orderSums(matching.filter((row) => !row.cancelled_at), columns), [matching, columns])
+  const { columns, counts, matching } = useDocumentRows({
+    rows, allColumns, shown, filters, day, states: QUOTE_STATES, stateOf: stateOf, sort,
+  })
   const totalPages = Math.max(1, Math.ceil(matching.length / pageSize))
   const current = Math.min(page, totalPages)
   const visible = matching.slice((current - 1) * pageSize, current * pageSize)
   const ticked = visible.filter((row) => checked.has(row.id))
   const may = Object.fromEntries(['create', 'edit', 'delete', 'export'].map((action) => [action, can(`quotes.${action}`)]))
-  const columnCount = columns.length + 3
   const narrowed = Boolean(filters.search || filters.state || Object.values(filters.columns).some(Boolean))
 
   const narrow = (changes) => { setFilters((old) => ({ ...old, ...changes })); setPage(1); setChecked(new Set()) }
+  const reset = () => { narrow(NO_FILTERS); setPeriod(defaultPeriod) }
   const goTo = (next) => { setPage(Math.max(1, Math.min(next, totalPages))); setChecked(new Set()) }
   const tick = (ids, on) => setChecked((old) => { const next = new Set(old); ids.forEach((id) => (on ? next.add(id) : next.delete(id))); return next })
   const openQuote = (row) => navigate(`${QUOTE.path}/${row.id}`)
@@ -120,155 +114,75 @@ export default function QuotesPage() {
     }
     setChecked(new Set())
   }
-  function applyColumns(keys) {
-    setShown(keys)
-    try { localStorage.setItem(STORE, JSON.stringify(keys)) } catch { /* for this visit only */ }
-    setFilters((old) => ({ ...old, columns: Object.fromEntries(Object.entries(old.columns).filter(([key]) => keys.includes(key))) }))
-    if (sort && sort.column !== 'state' && !keys.includes(sort.column)) setSort(null)
-    setOpen(null)
-  }
+
   const exportRows = (chosen) => downloadXlsx(`Quotes ${day}.xlsx`, quoteWorkbook(chosen, allColumns, orderCell, day))
 
   const newButton = may.create && <button type="button" className="crm-btn crm-btn--primary" onClick={() => navigate(`${QUOTE.path}/new`)}><Icon name="plus" size={17} /> New quote</button>
   const live = (row) => !row.cancelled_at && !row.closed_at
 
   return (
-    <div className="crm-page">
-      <PageHeader title="Estimates and quotes" subtitle="Quotations, estimates and pro-forma invoices to clients, with what invoices bill of each.">
-        {may.export && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => exportRows(matching)} disabled={!matching.length}><Icon name="download" size={16} /> Export</button>}
+    <div className="crm-page record-page document-page">
+      <PageHeader title={QUOTE.title}>
+        <ActionTray label="List actions">
+          {may.export && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => exportRows(matching)} disabled={loading || !matching.length}><Icon name="download" size={16} /> Export</button>}
+        </ActionTray>
         {newButton}
       </PageHeader>
 
-      {ticked.length > 0 ? (
-        <BulkBar count={ticked.length} noun="quote" onClear={() => setChecked(new Set())}>
-          {may.export && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => exportRows(ticked)}><Icon name="download" size={16} /> Export</button>}
-          {may.edit && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => setOpen({ state: 'close', rows: ticked.filter(live) })} disabled={!ticked.some(live)}>Close</button>}
-          {may.edit && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => setOpen({ state: 'cancel', rows: ticked.filter((row) => !row.cancelled_at) })} disabled={ticked.every((row) => row.cancelled_at)}>Cancel</button>}
-          {may.delete && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => setOpen({ deleting: ticked })}><Icon name="trash" size={16} /> Delete</button>}
-        </BulkBar>
-      ) : (
-        <div className="crm-toolbar">
-          <SearchField value={filters.search} onChange={(search) => narrow({ search })} placeholder="Search by number, client, GSTIN or amount" label="Search quotes" />
-          <select className="crm-select crm-toolbar-select" aria-label="Period" value={period.value} onChange={(event) => { setPeriod({ ...period, value: event.target.value }); setPage(1); setChecked(new Set()) }}>
-            {PERIODS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-          </select>
-          {period.value === 'custom' && (
-            <>
-              <input type="date" className="crm-input crm-toolbar-select" aria-label="From" value={period.from} onChange={(event) => setPeriod({ ...period, from: event.target.value })} />
-              <input type="date" className="crm-input crm-toolbar-select" aria-label="To" value={period.to} onChange={(event) => setPeriod({ ...period, to: event.target.value })} />
-            </>
+      <RecordList tools={
+        <>
+          {ticked.length > 0 ? (
+            <BulkBar count={ticked.length} noun="quote" onClear={() => setChecked(new Set())}>
+              {may.export && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => exportRows(ticked)}><Icon name="download" size={16} /> Export</button>}
+              {may.edit && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => setOpen({ state: 'close', rows: ticked.filter(live) })} disabled={!ticked.some(live)}>Close</button>}
+              {may.edit && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => setOpen({ state: 'cancel', rows: ticked.filter((row) => !row.cancelled_at) })} disabled={ticked.every((row) => row.cancelled_at)}>Cancel</button>}
+              {may.delete && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => setOpen({ deleting: ticked })}><Icon name="trash" size={16} /> Delete</button>}
+            </BulkBar>
+          ) : (
+            <DocumentTools kind={QUOTE} states={QUOTE_STATES} counts={loading || error ? null : counts} columns={columns}
+              period={period} onPeriod={(next) => { setPeriod(next); goTo(1) }} filters={filters} narrow={narrow}
+              onColumns={() => setOpen('columns')} reset={narrowed || period.value !== 'year' ? reset : null} />
           )}
-          <select className="crm-select crm-toolbar-select" aria-label="Status" value={filters.state} onChange={(event) => narrow({ state: event.target.value })}>
-            <option value="">Any status</option>
-            {QUOTE_STATES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-          </select>
-          <button type="button" className="crm-btn crm-btn--secondary crm-hide-sm" onClick={() => setOpen('columns')}>Columns</button>
-          {!loading && !error && <ResultCount shown={matching.length} total={matching.length} noun="quote" filtered={narrowed} />}
-        </div>
-      )}
 
-      {(error || actionError) && (
-        <div className="crm-note crm-note--danger" role="alert">
-          <Icon name="alert" size={17} />
-          <div><strong>{error ? 'Could not load quotes.' : 'That did not work for all of them.'}</strong> {error || actionError}</div>
-        </div>
-      )}
-
-      <section className="crm-card">
-        <div className="crm-table-scroll">
-          <table className={`crm-table crm-table--wide${shown.includes('company') ? ' has-party' : ''}`} style={{ '--crm-table-min': `${columns.reduce((sum, column) => sum + column.width, 40 + 130 + 116)}px` }}>
-            <thead>
-              <tr>
-                <th className="crm-col-check crm-hide-sm">
-                  <RowCheck label="Select every quote on this page" checked={visible.length > 0 && ticked.length === visible.length} some={ticked.length > 0} onChange={(on) => tick(visible.map((row) => row.id), on)} />
-                </th>
-                {columns.map(({ key, head, width, money }) => (
-                  <SortHeader key={key} column={key} sort={sort} onSort={(next) => { setSort(next); goTo(1) }} style={{ width: key === 'company' ? 'auto' : `${width}px` }}
-                    className={`${money ? 'crm-num' : ''}${key === 'order_number' ? ' crm-col-name' : key === 'total' ? '' : ' crm-hide-sm'}`}>{head}</SortHeader>
-                ))}
-                <SortHeader column="state" sort={sort} onSort={(next) => { setSort(next); goTo(1) }} className="crm-hide-sm" style={{ width: '130px' }}>Status</SortHeader>
-                <th className="crm-col-acts crm-col-acts--3" aria-label="Actions" />
-              </tr>
-              <tr className="crm-col-search crm-hide-sm">
-                <th />
-                {columns.map(({ key, head }) => (
-                  <th key={key} className={key === 'order_number' ? 'crm-col-name' : undefined}>
-                    <input value={filters.columns[key] || ''} aria-label={`Search ${head}`} autoComplete="off" onChange={(event) => narrow({ columns: { ...filters.columns, [key]: event.target.value } })} />
-                  </th>
-                ))}
-                <th /><th />
-              </tr>
-              {!loading && matching.length > 0 && (
-                <tr className="crm-sums crm-hide-sm">
-                  <td />
-                  {columns.map((column) => (
-                    <td key={column.key} className={`${column.money ? 'crm-num crm-mono' : ''}${column.key === 'order_number' ? ' crm-col-name' : ''}`}>
-                      {column.key === 'order_number' ? 'Total' : column.total ? formatRupees(sums[column.key]) : ''}
-                    </td>
-                  ))}
-                  <td /><td />
-                </tr>
-              )}
-            </thead>
-            <tbody>
-              {loading ? <SkeletonRows rows={8} columns={columnCount} /> : visible.length === 0 ? (
-                <tr>
-                  <td colSpan={columnCount} className="crm-empty-cell">
-                    {error ? (
-                      <EmptyState icon="listBullet" title="Nothing to show" action={<button type="button" className="crm-btn crm-btn--secondary" onClick={reload}>Try again</button>} />
-                    ) : narrowed ? (
-                      <EmptyState title="No quotes match" action={<button type="button" className="crm-btn crm-btn--secondary" onClick={() => narrow(NO_FILTERS)}>Clear search and filters</button>}>Try part of the number or the name, or another period.</EmptyState>
-                    ) : (
-                      <EmptyState icon="listBullet" title={period.value === 'all' ? 'No quotes yet' : 'No quotes in this period'} action={newButton}>
-                        {period.value === 'all' ? 'Add the first estimate or quote.' : 'Choose another period above, or add one.'}
-                      </EmptyState>
-                    )}
-                  </td>
-                </tr>
-              ) : visible.map((row) => {
-                const state = stateOf(row)
-                const invoiced = Number(row.progress?.invoices) > 0
-                const pending = quoteQuantities(row.progress).pending > 0
-                return (
-                  <tr key={row.id} className={`crm-row${checked.has(row.id) ? ' is-checked' : ''}`} onClick={() => openQuote(row)}>
-                    <td className="crm-col-check crm-hide-sm"><RowCheck label={`Select ${row.quote_number}`} checked={checked.has(row.id)} onChange={(on) => tick([row.id], on)} /></td>
-                    {columns.map((column) => (
-                      <td key={column.key} className={`${column.money ? 'crm-num' : ''}${column.key === 'order_number' ? ' crm-col-name' : column.key === 'total' ? '' : ' crm-hide-sm'}`}>
-                        {column.key === 'order_number'
-                          ? <RowTitle name={row.quote_number} sub={[row.title, row.party_name].filter(Boolean).join(', ')} onOpen={() => openQuote(row)} />
-                          : <Cell mono={column.mono || column.money} main={orderCell(column, row)} title={orderCell(column, row)} />}
-                      </td>
-                    ))}
-                    <td className="crm-hide-sm"><StatusPill tone={QUOTE_TONES[state]}>{quoteStateLabel(state)}</StatusPill></td>
-                    <td className="crm-col-acts">
-                      <div className="crm-row-acts is-always">
-                        <button type="button" className="crm-icon-btn" onClick={(event) => { event.stopPropagation(); navigate(`${QUOTE.path}/${row.id}/print`) }} aria-label={`PDF of ${row.quote_number}`} title="PDF"><Icon name="file" size={16} /></button>
-                        <RowMenu label={`More for ${row.quote_number}`} items={[
-                          live(row) && may.edit && { label: 'Edit', icon: 'edit', run: () => openQuote(row) },
-                          live(row) && pending && can('invoices.create') && { label: 'Create invoice', icon: 'invoice', run: () => navigate(`${INVOICE.path}/new`, { state: { fromQuote: row.id } }) },
-                          live(row) && can('sales_orders.create') && { label: 'Create sales order', icon: 'plus', run: () => navigate(`${SALES.path}/new`, { state: { fromQuote: row.id } }) },
-                          may.create && { label: 'Duplicate', icon: 'copy', run: () => navigate(`${QUOTE.path}/new`, { state: { copyId: row.id } }) },
-                          live(row) && may.edit && { label: 'Close', icon: 'check', run: () => setOpen({ state: 'close', rows: [row] }) },
-                          row.closed_at && may.edit && { label: 'Reopen', icon: 'retry', run: () => setOpen({ state: 'reopen', rows: [row] }) },
-                          !row.cancelled_at && !invoiced && may.edit && { label: 'Cancel', icon: 'close', run: () => setOpen({ state: 'cancel', rows: [row] }) },
-                          !invoiced && may.delete && { label: 'Delete', icon: 'trash', run: () => setOpen({ deleting: [row] }) },
-                        ].filter(Boolean)} />
-                        <RowChevron />
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+          {(error || actionError) && (
+            <div className="crm-note crm-note--danger" role="alert">
+              <Icon name="alert" size={17} />
+              <div><strong>{error ? 'Could not load quotes.' : 'That did not work for all of them.'}</strong> {error || actionError}</div>
+            </div>
+          )}
+        </>
+      }>
+        <DocumentGrid kind={QUOTE} columns={columns} visible={visible} matching={matching} loading={loading}
+          error={error} reload={reload} narrowed={narrowed} onClear={reset} period={period} newButton={newButton}
+          sort={sort} onSort={(next) => { setSort(next); goTo(1) }} checked={checked} tick={tick} onOpen={openQuote}
+          day={day} states={QUOTE_STATES} tones={QUOTE_TONES} stateOf={stateOf}>
+          {(row) => {
+            const invoiced = Number(row.progress?.invoices) > 0
+            const pending = quoteQuantities(row.progress).pending > 0
+            return (
+              <>
+                <button type="button" className="crm-icon-btn" onClick={(event) => { event.stopPropagation(); navigate(`${QUOTE.path}/${row.id}/print`) }} aria-label={`PDF of ${row.quote_number}`} title="PDF"><Icon name="file" size={16} /></button>
+                <RowMenu label={`More for ${row.quote_number}`} items={[
+                  live(row) && may.edit && { label: 'Edit', icon: 'edit', run: () => openQuote(row) },
+                  live(row) && pending && can('invoices.create') && { label: 'Create invoice', icon: 'invoice', run: () => navigate(`${INVOICE.path}/new`, { state: { fromQuote: row.id } }) },
+                  live(row) && can('sales_orders.create') && { label: 'Create sales order', icon: 'plus', run: () => navigate(`${SALES.path}/new`, { state: { fromQuote: row.id } }) },
+                  may.create && { label: 'Duplicate', icon: 'copy', run: () => navigate(`${QUOTE.path}/new`, { state: { copyId: row.id } }) },
+                  live(row) && may.edit && { label: 'Close', icon: 'check', run: () => setOpen({ state: 'close', rows: [row] }) },
+                  row.closed_at && may.edit && { label: 'Reopen', icon: 'retry', run: () => setOpen({ state: 'reopen', rows: [row] }) },
+                  !row.cancelled_at && !invoiced && may.edit && { label: 'Cancel', icon: 'close', run: () => setOpen({ state: 'cancel', rows: [row] }) },
+                  !invoiced && may.delete && { label: 'Delete', icon: 'trash', run: () => setOpen({ deleting: [row] }) },
+                ].filter(Boolean)} />
+              </>
+            )
+          }}
+        </DocumentGrid>
         {!error && (
           <Pagination page={current} totalPages={totalPages} start={matching.length === 0 ? 0 : (current - 1) * pageSize + 1} end={Math.min(current * pageSize, matching.length)} total={matching.length}
             pageSize={pageSize} pageSizes={PAGE_SIZES} onPage={goTo} onPageSize={(size) => { setPageSize(size); goTo(1) }} />
         )}
-      </section>
+      </RecordList>
 
-      {open === 'columns' && <ColumnsDialog columns={allColumns} shown={shown} standard={allColumns.filter((column) => column.standard).map((column) => column.key)} locked="order_number" onClose={() => setOpen(null)} onApply={applyColumns} />}
+      {open === 'columns' && <ColumnsDialog columns={allColumns} shown={shown} standard={standard} locked="order_number" onClose={() => setOpen(null)} onApply={(keys) => { applyColumns(keys); setOpen(null) }} />}
       {open?.state && (
         <ConfirmDialog title={`${STATE_WORDS[open.state].title} ${open.rows.length === 1 ? `quote ${open.rows[0].quote_number}` : `${formatCount(open.rows.length)} quotes`}?`}
           danger={open.state === 'cancel'} confirmLabel={STATE_WORDS[open.state].button} cancelLabel="Keep it" onConfirm={() => change(open.state, open.rows)} onClose={() => setOpen(null)}>

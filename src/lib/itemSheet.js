@@ -31,16 +31,16 @@ const COLUMNS = [
   column('mrp_discount', 'Discount on MRP', 'discount', 'MRP discount'),
   column('sale_price', 'Sale price', 'price', 'Selling price', 'Sales price'),
   column('sale_discount', 'Discount on sale price', 'discount', 'Sale discount', 'Discount on sale'),
-  column('sale_with_gst', 'Sale price with GST', 'yes'),
+  column('sale_with_gst', 'Sale price with GST', 'yes', 'Selling price type', 'Sale price type'),
   column('purchase_price', 'Purchase price', 'price', 'Cost price'),
   column('purchase_discount', 'Discount on purchase price', 'discount', 'Purchase discount', 'Discount on purchase'),
-  column('purchase_with_gst', 'Purchase price with GST', 'yes'),
+  column('purchase_with_gst', 'Purchase price with GST', 'yes', 'Purchase price type'),
   column('income_ledger_id', 'Income ledger', 'income', 'Sale ledger'),
   column('expense_ledger_id', 'Expense ledger', 'expense', 'Purchase ledger'),
   column('sku', 'SKU', 'sku', 'SKU/Barcode', 'Barcode'),
   column('reorder_level', 'Re-order level', 'number'),
   column('opening_quantity', 'Opening stock', 'number', 'Opening stock qty', 'Opening stock quantity', 'Opening quantity'),
-  column('opening_rate', 'Opening stock rate', 'number', 'Opening rate', 'Opening stock price'),
+  column('opening_rate', 'Opening stock rate', 'number', 'Opening rate', 'Opening rate (without GST)', 'Opening stock price'),
 ]
 export const ITEM_SHEET = { columns: COLUMNS }
 export const itemColumnsOf = (headers) => matchColumns(headers, ITEM_SHEET)
@@ -134,7 +134,8 @@ const READERS = {
   },
   unit(text, { field, choices }) {
     const { units } = choices
-    const [code] = text.split(/\s+-\s*|-\s+/)
+    // "PCS - PIECES", or "PCS-PIECES" as HisabKitab's own export writes it.
+    const [code] = text.split(/\s*-\s*/)
     const unit = units.find((row) => keyOf(row.name) === keyOf(text)) || units.find((row) => keyOf(row.code) === keyOf(text)) || units.find((row) => keyOf(row.code) === keyOf(code))
       || units.find((row) => bare(row.name) === bare(text))
     return unit ? { [field]: unit.id } : bad(`There is no unit "${text}". Add it first.`)

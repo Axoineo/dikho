@@ -492,7 +492,9 @@ button, input, textarea, select { border: 0; }
    this one value, so both sides animate off the same number and can never
    disagree mid-transition. */
 .app-shell {
-  --sidebar-w: 256px;
+  --sidebar-w: 236px;
+  --workspace-page: #f4f7fb;
+  --workspace-rule: #dce3ed;
   /* Logo geometry. --logo-w is the only number to change to resize it; the
      mark slice and the brand offset are both derived from it. 266.5/1241 is
      the D's share of the wordmark's width, straight off the SVG. */
@@ -501,8 +503,8 @@ button, input, textarea, select { border: 0; }
   --rail-fade: 0.3s ease-in-out;
   /* Shared by .sidebar-top's padding and the toggle's vertical centre — the
      two have to agree or the button sits off the logo's line. */
-  --rail-top-pad: 12px;
-  --logo-w: 110px;
+  --rail-top-pad: 4px;
+  --logo-w: 94px;
   --logo-mark-w: calc(var(--logo-w) * 0.2148);
   --ws-pad-x: 16px;
   --ws-pad-t: 16px;
@@ -713,6 +715,42 @@ button, input, textarea, select { border: 0; }
   overflow-x: hidden;
 }
 .sidebar-nav::-webkit-scrollbar { width: 0; }
+.nav-area {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: none;
+}
+.nav-area-label {
+  margin: 10px 10px 3px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.nav-area:first-child .nav-area-label { margin-top: 0; }
+.sidebar-is-collapsed .nav-area-label { display: none; }
+.sidebar-is-collapsed .nav-area + .nav-area {
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  padding-top: 6px;
+}
+@media (min-width: 769px) and (max-height: 850px) {
+  .nav-area-label { display: none; }
+  .nav-area + .nav-area {
+    border-top: 1px solid var(--line);
+    margin-top: 4px;
+    padding-top: 6px;
+  }
+}
+@media (max-width: 768px) {
+  .nav-area .nav-item, .nav-area .nav-subitem { min-height: 42px; }
+}
+.nav-area .nav-item:not(.active) { color: var(--text); }
+.nav-area .nav-item:not(.active) .nav-icon { color: var(--muted); }
+.nav-item.active { box-shadow: inset 3px 0 var(--brand-ink); }
+.sidebar-is-collapsed .nav-item.active { box-shadow: none; }
 
 /* A hard edge on a half-scrolled row reads as a rendering bug; fading it says
    "there is more this way". Only edges with content past them are faded, which
@@ -1321,7 +1359,7 @@ button, input, textarea, select { border: 0; }
      makes it bite — it clips the workspace (and the inbox's full-bleed panes)
      to these corners, so every module curves away from the rail identically
      regardless of what colour it paints. */
-  border-radius: 14px 0 0 14px;
+  border-radius: 12px 0 0 12px;
   /* The separator lives here, not on .sidebar's border-right, so it follows
      the rounded corners instead of running straight past them. */
   border-left: 1px solid var(--line);
@@ -1336,7 +1374,7 @@ button, input, textarea, select { border: 0; }
   overflow-x: hidden;
   /* The page tone lives here now: .app-shell has to be --surface for the
      corner wedge, so the gutter can no longer inherit it from there. */
-  background: var(--page);
+  background: var(--workspace-page);
   padding: var(--ws-pad-t) var(--ws-pad-x) var(--ws-pad-b);
 }
 /* Opt-out for pages that want the full pane edge-to-edge (the WhatsApp
@@ -1490,6 +1528,7 @@ th:nth-child(6), td:nth-child(6) { width: 10%; }
     box-shadow: 4px 0 32px rgba(17, 20, 24, 0.12);
   }
   .sidebar.sidebar-is-collapsed {
+    box-shadow: none;
     transform: translateX(-100%);
   }
 
@@ -1860,6 +1899,12 @@ th:nth-child(6), td:nth-child(6) { width: 10%; }
 [data-theme="dark"] *::-webkit-scrollbar-thumb { background: rgba(180, 200, 224, 0.18); background-clip: content-box; }
 [data-theme="dark"] *::-webkit-scrollbar-thumb:hover { background: rgba(180, 200, 224, 0.32); background-clip: content-box; }
 
+[data-theme="dark"] .app-shell {
+  --workspace-page: var(--page);
+  --workspace-rule: var(--line);
+}
+/* Lift the blue wordmark off dark navigation surfaces. */
+[data-theme="dark"] :is(.sidebar-brand img, .mobile-topbar-logo) { filter: brightness(1.7) saturate(.8); }
 /* Sidebar */
 [data-theme="dark"] .sidebar {
   background: var(--surface);

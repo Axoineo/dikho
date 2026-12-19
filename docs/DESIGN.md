@@ -1,10 +1,9 @@
 # Interface design rules
 
-Dikho's screens follow one look, agreed with the owner on 2026-10-29 from the
-Settings mockup: quiet surfaces, thin borders, rows with the label on the left
-and the value or control on the right, small controls, and one blue action
-per screen. Restyles move screens onto these rules without changing what they
-do.
+The internal web CRM uses quiet surfaces, thin dividers, compact controls and
+one prominent blue action. Every module starts with a recognisable identity.
+Related utilities sit together, and the main working area keeps the controls
+for a record set directly above it.
 
 The tokens live in [`src/index.css`](../src/index.css) (`:root` and
 `[data-theme="dark"]`) and [`src/components/crm/crm.css`](../src/components/crm/crm.css)
@@ -12,14 +11,139 @@ The tokens live in [`src/index.css`](../src/index.css) (`:root` and
 [`src/components/crm/CrmUi.jsx`](../src/components/crm/CrmUi.jsx). Prefer them
 to page-specific styles.
 
+## Building a new workspace page
+
+Start with the operator's main task. A module should identify the records, put the
+most common action within reach and leave room for the records themselves.
+[ADR 0019](decisions/0019-crm-workspace.md) records the component boundaries.
+The [redesign plan](CRM-REDESIGN-PLAN.md) includes the reference workflows.
+
+| Task | Shared structure | Working example |
+| --- | --- | --- |
+| Find, compare or select records | `PageHeader`, `RecordList`, toolbar or `BulkBar`, scroll area, `Pagination` | [Clients and vendors](../src/features/parties/PartyPage.jsx) |
+| Compare amounts across many columns | Same list, `crm-table--wide`, sticky name, right-aligned numbers | [Orders](../src/features/orders/OrdersPage.jsx) |
+| Review a record without losing the list | `DetailsPanel`, `Section`, `KeyValues`, contact actions | [Leads](../src/features/leads/LeadsPage.jsx) |
+| Enter a long record | `FormPage`, `FormCard`, labelled fields, persistent actions | [Form components](../src/components/crm/FormPage.jsx) |
+| Adjust preferences | Page header, local section links, labelled setting rows | [Settings](../src/features/settings/SettingsPage.jsx) |
+| Review performance | Page header, period selector, figures and charts with table alternatives | [WhatsApp overview](../src/features/whatsapp/WhatsAppDashboard.jsx) |
+
+### Navigation and icons
+
+1. Add display metadata to [workspaceNavigation.js](../src/components/workspaceNavigation.js).
+   Use one clear noun for the destination. Nested paths inherit the parent icon.
+   Register a more specific path first when the page needs its own glyph.
+   Keep the route and permission model in their existing files.
+2. Choose an outline from [Icon.jsx](../src/components/Icon.jsx). New drawings
+   use a 24-unit view box, currentColor, rounded joins and a 1.8 stroke.
+   Navigation uses 20px, module tiles 23px, commands 16px. Reserve the three-line
+   menu for navigation and the three dots for more actions on a record.
+3. Keep action labels visible. Group related buttons with a named `ActionTray`.
+   At phone width, three or more commands stack the icon above the text. A row
+   icon alone needs a specific accessible name such as “Edit Acme”, plus a
+   short tooltip. The SVG itself is decorative.
+
+### Record list recipe
+
+Use this JSX structure inside a routed feature. The feature supplies the slots
+and handles data and permissions. Omit unsupported commands and optional slots.
+
+```jsx
+<div className="crm-page">
+  <PageHeader title={title} subtitle={summary}>
+    <ActionTray label="List actions">{utilities}</ActionTray>
+    {primaryAction}
+  </PageHeader>
+  <RecordList tools={
+    <>
+      {selection ? bulkBar : (
+        <div className="crm-toolbar">
+          <SearchField value={query} onChange={setQuery} label={searchLabel} />
+          {filters}
+          {!loading && !error && count}
+        </div>
+      )}
+      {feedback}
+    </>
+  }>
+    <div className="crm-table-scroll">{table}</div>
+    {!error && pagination}
+  </RecordList>
+</div>
+```
+
+Use `crm-page-inset` for management screens that need their own vertical layout.
+`--crm-page-inset` controls the horizontal inset inside the workspace gutter.
+`--crm-stack` separates page sections. Keep controls and results in the same card.
+Place menus where they can escape the scroll area. Keep the error message above
+the records and use `ListLoadError` for retry inside the table. An empty search
+can offer to clear the filters. A first-use action requires the same permission
+as the header action.
+
+### Orders, quotes, invoices, items and ledgers
+
+Use [RecordTools](../src/components/crm/RecordTools.jsx) inside `RecordList`
+for these full lists. Keep the title short, group secondary actions and place
+the main create button at the right. Show view counts after the other filters
+have run. The phone selector uses the same counts. Keep filters collapsed until
+requested and show the number of active column filters on the button.
+
+| Workspace | Default emphasis | Synthetic preview |
+| --- | --- | --- |
+| Sales orders | Client, date, tax and fulfilment | [Desktop](assets/screenshots/sales-orders-workspace.png) · [Phone](assets/screenshots/sales-orders-phone.png) |
+| Purchase orders | Vendor, date, tax and order status | [List](assets/screenshots/crm-purchase-orders.png) |
+| Estimates and quotes | Document type, client, validity and billing progress | [List](assets/screenshots/crm-quotes.png) |
+| Invoices | Amount, received, due and payment status | [List](assets/screenshots/crm-invoices.png) |
+| Items | Goods or services, unit, GST and sale price | [List](assets/screenshots/crm-items.png) |
+| Ledgers | Account type, group, opening and permitted closing balances | [List](assets/screenshots/crm-ledgers.png) |
+
+- [Saved columns](../src/components/crm/useRecordColumns.js) are a browser
+  preference. Pass only columns the person may see. Keep the identifying column
+  locked. Removing columns clears their filters and sort. Reset clears filters
+  without changing the chosen columns. The document period returns to the
+  current financial year. Restore defaults with **Columns → Standard columns → Apply**.
+- Use the [shared document grid](../src/features/orders/DocumentList.jsx)
+  for orders, quotes and invoices. Place totals below the records and above
+  pagination. Sum visible money fields across all matching pages and explain
+  cancellation exclusions. Hide totals on load failure. Document search checks
+  the existing searchable fields even when their columns are hidden.
+- Keep the identifier and row commands pinned on wide tables. Stack the party
+  with the reference on phones. Show the status under the amount, or under the
+  reference if the amount is hidden.
+- Use the [editor actions](../src/features/orders/DocumentActions.jsx) to group
+  navigation, PDF and settings. Keep the running amount in the save bar and
+  move focus to the breakdown on activation. Label recalculated historical
+  totals and retain the saved amount for read-only orders. Use labelled
+  sections and number each line on narrow screens.
+
+[Order editor](assets/screenshots/sales-order-editor.png) ·
+[Invoice editor](assets/screenshots/crm-invoice-editor.png) ·
+[Item editor](assets/screenshots/crm-item-editor.png)
+
+### Visual review
+
+These local browser captures use fictional records. The desktop example shows
+the utility tray beside the primary action. The phone example shows the same
+hierarchy with four utilities in dark mode.
+
+![Clients list with navigation, search, filters and actions](assets/screenshots/crm-clients-desktop.png)
+
+![Items list in the phone layout](assets/screenshots/crm-items-phone.png)
+
+Use the [CRM preview](../scripts/preview/crm.html) with `npm run dev` and
+`/scripts/preview/crm.html?page=/clients`. Add `&theme=dark` or `&role=viewer`.
+Check 360px and desktop widths, both themes, compact density, long names, the
+collapsed rail, tab order, Escape, selection and the save bar. A wide grid may
+scroll within its card. The workspace must fit the viewport.
+
 ## Colour
 
-- Neutral greys: `--page` behind everything, `--surface` for cards, panels
+- Use `--workspace-page` behind the CRM, `--page` behind detail sections, `--surface` for cards, panels
   and dialogs, `--crm-subtle` for tiles and read-only values, `--crm-fill`
   for the chosen option of a segmented control.
 - Text: `--text` for content, `--muted` for labels and secondary lines (at
   least 5:1 on every light surface), `--crm-placeholder` only inside inputs.
-- Borders: `--line` around cards and inputs, `--line-soft` between rows.
+- Use `--workspace-rule` around record cards, `--crm-border-strong` around inputs,
+  `--line` between sections and `--line-soft` between rows. Table headers use `--crm-head-bg`.
 - Dikho blue is the only accent: the main button (`--brand-blue`), the
   selected navigation item (`--brand-blue-soft` with `--brand-ink`), links
   and focus. Blue text always uses `--brand-ink`.
@@ -56,18 +180,19 @@ numbers.
 
 ## Patterns
 
-- **Sidebar:** one flat list, no section labels: Clients, Leads, Sales
-  orders, Vendors, Purchase orders, Items, Ledgers, Receipts, Payments, Journals, WhatsApp, Email, Users, Settings. The
-  footer holds Ask for help and the account row (initials on the soft brand
-  tint).
+- **Sidebar** groups permitted destinations under Sales, Purchasing, Finance,
+  Communication and Administration. Empty groups disappear. The rail and short
+  desktop windows use dividers in place of group headings. WhatsApp and Email
+  expand to show their pages. The footer holds help and the account.
 - **Sign-in:** one plain card centred on the page, nothing beside it.
 - **People:** initials on the soft brand tint, never a bright colour per
   person (lists, chat headers, panels).
-- **Page header:** title, one-line description, actions on the right.
+- **Page header** pairs a blue module tile with the title and a short description.
+  Actions sit on the right and wrap as a group on phones.
 - **Toolbar:** search (with icon), filters, then the record count.
-- **Table:** inside a card; 12px muted headers; two-line cells (main line,
-  quieter line under it); rows 48px (40px in compact density); the open
-  row tinted grey; pagination in the card's footer.
+- **Tables** have muted 12px headings and a quieter second line in each cell.
+  Rows are 48px tall or 40px in compact density. A blue tint identifies open
+  and selected rows. Pagination sits in the card footer.
 - **Details panel:** a header (title, status, actions), then sections whose
   12px muted title sits above a card of label-left, value-right rows. On phones
   it covers the page and its actions get a row of their own, so anything that
@@ -82,7 +207,7 @@ numbers.
   clients, vendors and items use it; parts of a card have a 12px muted title.
 - **Receipts, payments, journals:** one list and one form for all three
   (`src/features/vouchers/`), told apart by `VOUCHER_KINDS`.
-- **Search under a column header:** only in lists that are loaded whole (ledgers, items).
+- **Column search** belongs on lists loaded in full, including ledgers, items and orders.
 - **Wide table (`crm-table--wide`):** scrolls sideways in its card with the name column
   fixed. The fixed column needs a solid ground under the hover and ticked tints. Columns
   are chosen in a dialog and kept in the browser.

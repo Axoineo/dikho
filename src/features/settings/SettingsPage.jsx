@@ -55,7 +55,7 @@ export default function SettingsPage({ themeMode, onThemeChange }) {
 
   return (
     <div className={`crm-page set-page ${section ? 'is-section' : 'is-index'}`}>
-      <PageHeader title="Settings" subtitle={canManage ? 'Your own preferences, and how Dikho works for everyone.' : 'Your profile, preferences and sign-in.'} />
+      <PageHeader title="Settings" subtitle={canManage ? 'Personal preferences and organization settings.' : 'Your profile, preferences and sign-in.'} />
       <div className="set-shell">
         <nav className="set-nav" aria-label="Settings">
           <div className="set-nav-group">Your account</div>

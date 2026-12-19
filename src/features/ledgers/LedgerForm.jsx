@@ -101,10 +101,10 @@ function Form({ groups: loadedGroups, ledger }) {
 
   return (
     <>
-      <FormPage title={ledger ? (mayEdit ? 'Edit ledger' : 'Ledger') : 'New ledger'} subtitle={ledger?.name} onBack={() => navigate('/ledgers')} onSave={save}
+      <FormPage className="record-editor ledger-editor" title={ledger ? (mayEdit ? 'Edit ledger' : 'Ledger') : 'New ledger'} subtitle={ledger?.name} onBack={() => navigate('/ledgers')} onSave={save}
         canRepeat={!ledger} dirty={dirty} busy={busy} readOnly={!mayEdit} onDelete={ledger && can('ledgers.delete') ? () => setDeleting(true) : null} error={error} problems={Object.keys(shown).length}>
-        <FormCard>
-          <div className="crm-grid crm-grid--3">
+        <FormCard title="Account details" icon="ledgers">
+          <div className="crm-grid">
             <Field label="Ledger name" htmlFor="ledger-name" required hintTone={shown.name ? 'error' : undefined}
               hint={shown.name || (form.name.length > LEDGER_NAME_MAX - 20 ? `${form.name.length} of ${LEDGER_NAME_MAX} characters` : null)}>
               <input id="ledger-name" ref={nameRef} className="crm-input" value={form.name} maxLength={LEDGER_NAME_MAX} autoComplete="off"
@@ -136,7 +136,7 @@ function Form({ groups: loadedGroups, ledger }) {
         )}
 
         {isBank && (
-          <FormCard title="Bank account">
+          <FormCard title="Bank account" icon="building">
             <div className="crm-grid crm-grid--4">
               {BANK_FIELDS.slice(0, 2).map(field)}
               <Field label="Account type" htmlFor="ledger-account_type">
@@ -151,8 +151,8 @@ function Form({ groups: loadedGroups, ledger }) {
         )}
 
         {group && !party && (
-          <FormCard title="Opening balance">
-            <div className="crm-grid crm-grid--4">
+          <FormCard title="Opening balance" icon="wallet">
+            <div className="crm-grid">
               <Field label="Amount" htmlFor="ledger-amount" hint={shown.amount} hintTone="error">
                 <input id="ledger-amount" className="crm-input" inputMode="decimal" value={form.amount} maxLength={24} autoComplete="off" aria-invalid={Boolean(shown.amount)} onChange={(event) => put({ amount: event.target.value })} />
               </Field>

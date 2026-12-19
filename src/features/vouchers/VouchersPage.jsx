@@ -8,7 +8,7 @@ import {
 } from '../../lib/voucherRecord'
 import { Icon } from '../../components/Icon'
 import {
-  BulkBar, Cell, EmptyState, PageHeader, Pagination, ResultCount, RowCheck, RowChevron, RowTitle, SearchField, SkeletonRows, SortHeader, Toast,
+  BulkBar, Cell, EmptyState, ListLoadError, RecordList, PageHeader, Pagination, ResultCount, RowCheck, RowChevron, RowTitle, SearchField, SkeletonRows, SortHeader, Toast,
 } from '../../components/crm/CrmUi'
 import DeleteRows from '../ledgers/DeleteRows'
 import { errorText } from '../parties/partyApi'
@@ -93,40 +93,42 @@ export default function VouchersPage({ kind }) {
     <div className="crm-page">
       <PageHeader title={kind.title} subtitle={kind.copy}>{newButton}</PageHeader>
 
-      {ticked.length > 0 ? (
-        <BulkBar count={ticked.length} noun={kind.one} onClear={() => setChecked(new Set())}>
-          <button type="button" className="crm-btn crm-btn--secondary" onClick={() => setDeleting(ticked)}><Icon name="trash" size={16} /> Delete</button>
-        </BulkBar>
-      ) : (
-        <div className="crm-toolbar">
-          <SearchField value={filters.search} onChange={(search) => narrow({ search })} placeholder="Search number, ledger, amount or narration" label={`Search ${kind.many}`} />
-          <select className="crm-select crm-toolbar-select" aria-label="Financial year" value={chosenYear ?? ''} onChange={(event) => between({ from: yearStart(Number(event.target.value)), to: yearEnd(Number(event.target.value)) })}>
-            {chosenYear === undefined && <option value="">Own dates</option>}
-            {years.map((year) => <option key={year} value={year}>{yearLabel(year)}</option>)}
-          </select>
-          {!isJournal && (
-            <select className="crm-select crm-toolbar-select" aria-label="Payment mode" value={filters.mode} onChange={(event) => narrow({ mode: event.target.value })}>
-              <option value="">Any mode</option>
-              {[...new Set([...PAYMENT_MODES, ...rows.map((row) => row.mode).filter(Boolean)])].map((mode) => <option key={mode}>{mode}</option>)}
-            </select>
+      <RecordList tools={
+        <>
+          {ticked.length > 0 ? (
+            <BulkBar count={ticked.length} noun={kind.one} onClear={() => setChecked(new Set())}>
+              <button type="button" className="crm-btn crm-btn--secondary" onClick={() => setDeleting(ticked)}><Icon name="trash" size={16} /> Delete</button>
+            </BulkBar>
+          ) : (
+            <div className="crm-toolbar">
+              <SearchField value={filters.search} onChange={(search) => narrow({ search })} placeholder="Search number, ledger, amount or narration" label={`Search ${kind.many}`} />
+              <select className="crm-select crm-toolbar-select" aria-label="Financial year" value={chosenYear ?? ''} onChange={(event) => between({ from: yearStart(Number(event.target.value)), to: yearEnd(Number(event.target.value)) })}>
+                {chosenYear === undefined && <option value="">Own dates</option>}
+                {years.map((year) => <option key={year} value={year}>{yearLabel(year)}</option>)}
+              </select>
+              {!isJournal && (
+                <select className="crm-select crm-toolbar-select" aria-label="Payment mode" value={filters.mode} onChange={(event) => narrow({ mode: event.target.value })}>
+                  <option value="">Any mode</option>
+                  {[...new Set([...PAYMENT_MODES, ...rows.map((row) => row.mode).filter(Boolean)])].map((mode) => <option key={mode}>{mode}</option>)}
+                </select>
+              )}
+              <label className="crm-toolbar-choice">From <input type="date" className="crm-input" style={{ width: 'auto' }} value={range.from} onChange={(event) => between({ from: event.target.value })} /></label>
+              <label className="crm-toolbar-choice">To <input type="date" className="crm-input" style={{ width: 'auto' }} value={range.to} onChange={(event) => between({ to: event.target.value })} /></label>
+              {!loading && !error && <ResultCount shown={matching.length} total={matching.length} noun={kind.one} filtered={narrowed} />}
+            </div>
           )}
-          <label className="crm-toolbar-choice">From <input type="date" className="crm-input" style={{ width: 'auto' }} value={range.from} onChange={(event) => between({ from: event.target.value })} /></label>
-          <label className="crm-toolbar-choice">To <input type="date" className="crm-input" style={{ width: 'auto' }} value={range.to} onChange={(event) => between({ to: event.target.value })} /></label>
-          {!loading && !error && <ResultCount shown={matching.length} total={matching.length} noun={kind.one} filtered={narrowed} />}
-        </div>
-      )}
-      {!loading && !error && (
-        <div className="crm-entry-summary">
-          <BooksLock until={lock} onChanged={(until) => { setLock(until); setChecked(new Set()); setNotice(until ? `Entries are locked up to ${formatDisplayDate(until)}` : 'No entries are locked') }} />
-          <span className="crm-entry-total">Total <strong>{formatRupees(totalOf(matching))}</strong></span>
-        </div>
-      )}
+          {!loading && !error && (
+            <div className="crm-entry-summary">
+              <BooksLock until={lock} onChanged={(until) => { setLock(until); setChecked(new Set()); setNotice(until ? `Entries are locked up to ${formatDisplayDate(until)}` : 'No entries are locked') }} />
+              <span className="crm-entry-total">Total <strong>{formatRupees(totalOf(matching))}</strong></span>
+            </div>
+          )}
 
-      {error && (
-        <div className="crm-note crm-note--danger" role="alert"><Icon name="alert" size={17} /><div><strong>Could not load {kind.many}.</strong> {error}</div></div>
-      )}
-
-      <section className="crm-card">
+          {error && (
+            <div className="crm-note crm-note--danger" role="alert"><Icon name="alert" size={17} /><div><strong>Could not load {kind.many}.</strong> {error}</div></div>
+          )}
+        </>
+      }>
         <div className="crm-table-scroll">
           <table className="crm-table">
             <thead>
@@ -144,7 +146,7 @@ export default function VouchersPage({ kind }) {
               {loading ? <SkeletonRows rows={8} columns={columnCount} /> : visible.length === 0 ? (
                 <tr>
                   <td colSpan={columnCount} className="crm-empty-cell">
-                    {error ? <EmptyState icon="invoice" title="Nothing to show" action={<button type="button" className="crm-btn crm-btn--secondary" onClick={() => setReloadKey(reloadKey + 1)}>Try again</button>} />
+                    {error ? <ListLoadError onRetry={() => setReloadKey(reloadKey + 1)} />
                       : narrowed ? <EmptyState title={`No ${kind.many} match`} action={<button type="button" className="crm-btn crm-btn--secondary" onClick={() => narrow({ search: '', mode: '' })}>Clear search and filters</button>} />
                         : <EmptyState icon="invoice" title={`No ${kind.many} between these dates`} action={newButton} />}
                   </td>
@@ -174,7 +176,7 @@ export default function VouchersPage({ kind }) {
           <Pagination page={current} totalPages={totalPages} start={matching.length === 0 ? 0 : (current - 1) * pageSize + 1} end={Math.min(current * pageSize, matching.length)} total={matching.length}
             pageSize={pageSize} pageSizes={PAGE_SIZES} onPage={goTo} onPageSize={(size) => { setPageSize(size); goTo(1) }} />
         )}
-      </section>
+      </RecordList>
 
       {deleting && (
         <DeleteRows noun={kind.one} rows={deleting} remove={deleteVouchers} onClose={() => setDeleting(null)}

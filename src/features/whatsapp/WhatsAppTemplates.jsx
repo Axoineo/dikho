@@ -23,7 +23,7 @@ export default function WhatsAppTemplates() {
   }, [])
 
   return (
-    <div className="wa-page">
+    <div className="wa-page crm-page-inset">
       <PageHeader
         title="Templates"
         subtitle="Approved message templates pulled from your WhatsApp Business account."
@@ -40,6 +40,8 @@ export default function WhatsAppTemplates() {
 
       {loading ? (
         <Panel><EmptyState>Loading templates…</EmptyState></Panel>
+      ) : error ? null : !templates.length ? (
+        <Panel><EmptyState title="No templates yet">Approved WhatsApp templates will appear here.</EmptyState></Panel>
       ) : (
         <div className="grid items-start gap-[18px] [grid-template-columns:minmax(0,1fr)] min-[860px]:[grid-template-columns:minmax(0,1fr)_auto]">
           <div className="grid gap-3">

@@ -4,7 +4,7 @@ import { useAccess } from '../../lib/access'
 import { formatCount } from '../../lib/format'
 import { unitLabel } from '../../lib/itemRecord'
 import { Icon } from '../../components/Icon'
-import { BulkBar, Cell, EmptyState, PageHeader, ResultCount, RowCheck, SearchField, SkeletonRows, SortHeader, Toast } from '../../components/crm/CrmUi'
+import { BulkBar, Cell, EmptyState, ListLoadError, RecordList, PageHeader, ResultCount, RowCheck, SearchField, SkeletonRows, SortHeader, Toast } from '../../components/crm/CrmUi'
 import { errorText } from '../parties/partyApi'
 import DeleteRows from '../ledgers/DeleteRows'
 import { deleteUnits, fetchUnits } from './itemApi'
@@ -57,25 +57,27 @@ export default function UnitsPage() {
         {can('items.create') && <button type="button" className="crm-btn crm-btn--primary" onClick={() => setEditing({ unit: null })}><Icon name="plus" size={17} /> New unit</button>}
       </PageHeader>
 
-      {ticked.length > 0 ? (
-        <BulkBar count={ticked.length} noun="unit" onClear={() => setChecked(new Set())}>
-          <button type="button" className="crm-btn crm-btn--secondary" onClick={() => setDeleting(ticked)}><Icon name="trash" size={16} /> Delete</button>
-        </BulkBar>
-      ) : (
-        <div className="crm-toolbar">
-          <SearchField value={search} onChange={setSearch} placeholder="Search by name or code" label="Search units" />
-          {!loading && !error && <ResultCount shown={rows.length} total={rows.length} noun="unit" filtered={Boolean(wanted)} />}
-        </div>
-      )}
+      <RecordList tools={
+        <>
+          {ticked.length > 0 ? (
+            <BulkBar count={ticked.length} noun="unit" onClear={() => setChecked(new Set())}>
+              <button type="button" className="crm-btn crm-btn--secondary" onClick={() => setDeleting(ticked)}><Icon name="trash" size={16} /> Delete</button>
+            </BulkBar>
+          ) : (
+            <div className="crm-toolbar">
+              <SearchField value={search} onChange={setSearch} placeholder="Search by name or code" label="Search units" />
+              {!loading && !error && <ResultCount shown={rows.length} total={rows.length} noun="unit" filtered={Boolean(wanted)} />}
+            </div>
+          )}
 
-      {error && (
-        <div className="crm-note crm-note--danger" role="alert">
-          <Icon name="alert" size={17} />
-          <div><strong>Could not load units.</strong> {error}</div>
-        </div>
-      )}
-
-      <section className="crm-card">
+          {error && (
+            <div className="crm-note crm-note--danger" role="alert">
+              <Icon name="alert" size={17} />
+              <div><strong>Could not load units.</strong> {error}</div>
+            </div>
+          )}
+        </>
+      }>
         <div className="crm-table-scroll">
           <table className="crm-table">
             <thead>
@@ -95,7 +97,7 @@ export default function UnitsPage() {
               {loading ? <SkeletonRows rows={8} columns={can('items.delete') ? 5 : 4} /> : rows.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="crm-empty-cell">
-                    {error ? <EmptyState icon="listBullet" title="Nothing to show" action={<button type="button" className="crm-btn crm-btn--secondary" onClick={reload}>Try again</button>} />
+                    {error ? <ListLoadError onRetry={reload} />
                       : <EmptyState title="No units match" action={<button type="button" className="crm-btn crm-btn--secondary" onClick={() => setSearch('')}>Clear search</button>} />}
                   </td>
                 </tr>
@@ -120,7 +122,7 @@ export default function UnitsPage() {
             </tbody>
           </table>
         </div>
-      </section>
+      </RecordList>
 
       {editing && (
         <UnitDialog units={units} unit={editing.unit} onClose={() => setEditing(null)}
