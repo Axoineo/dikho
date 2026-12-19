@@ -6,7 +6,7 @@ import { preferredPageSize } from '../../lib/settings'
 import { leadSearchFilter } from './leadSearch'
 import { Icon } from '../../components/Icon'
 import {
-  PageHeader, SearchField, ResultCount, Pagination, StatusPill, Cell, RowTitle, RowChevron, SkeletonRows, EmptyState,
+  ActionTray, ListLoadError, RecordList, PageHeader, SearchField, ResultCount, Pagination, StatusPill, Cell, RowTitle, RowChevron, SkeletonRows, EmptyState,
   Metrics, MetricTile, DetailsPanel, Section, KeyValues,
 } from '../../components/crm/CrmUi'
 
@@ -36,18 +36,6 @@ function leadPhoneKey(lead) {
 }
 
 /* Row actions: small icon links beside the number and the address. */
-const ActIcon = {
-  call: (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6.6 10.8a15.16 15.16 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1.02-.24 11.42 11.42 0 0 0 3.58.58 1 1 0 0 1 1 1V19a1 1 0 0 1-1 1A17 17 0 0 1 3 3a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.58 3.58a1 1 0 0 1-.25 1.02L6.6 10.8z"/></svg>
-  ),
-  wa: (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2c-5.52 0-10 4.48-10 10 0 1.77.46 3.45 1.27 4.9L2 22l5.25-1.38a9.96 9.96 0 0 0 4.79 1.22h.01c5.52 0 10-4.48 10-10s-4.48-9.84-10.01-9.84zm5.84 14.3c-.25.7-1.45 1.34-2 1.42-.51.08-1.15.11-1.86-.12-.43-.14-.98-.32-1.68-.63-2.96-1.28-4.89-4.26-5.04-4.46-.15-.2-1.2-1.6-1.2-3.05 0-1.45.76-2.16 1.03-2.46.27-.3.59-.37.79-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.25.6.85 2.08.92 2.23.07.15.12.33.02.53-.1.2-.15.33-.3.5-.15.18-.31.4-.45.54-.15.15-.3.31-.13.61.17.3.76 1.25 1.63 2.02 1.12 1 2.06 1.31 2.36 1.46.3.15.48.13.65-.08.18-.2.75-.87.95-1.17.2-.3.4-.25.67-.15.27.1 1.73.82 2.02.97.3.15.5.22.57.35.07.13.07.75-.18 1.45z"/></svg>
-  ),
-  mail: (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 7l8.586 6.414a2 2 0 0 0 2.828 0L22 7"/></svg>
-  ),
-}
-
 function RowAction({ kind, href, label, external }) {
   return (
     <a
@@ -59,7 +47,7 @@ function RowAction({ kind, href, label, external }) {
       rel={external ? 'noopener noreferrer' : undefined}
       onClick={(event) => event.stopPropagation()}
     >
-      {ActIcon[kind]}
+      <Icon name={kind} size={14} />
     </a>
   )
 }
@@ -99,15 +87,15 @@ function LeadDetails({ lead, statusEntry, onClose }) {
     >
       {(phone || lead.email) && (
         <Section title="Contact">
-          <div className="crm-lead-actions">
+          <ActionTray label="Contact lead">
             {phone && (
               <>
-                <a className="crm-btn crm-btn--secondary" href={`tel:${phone.replace(/\s/g, '')}`}>Call</a>
-                <a className="crm-btn crm-btn--secondary" href={`https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(FOLLOWUP_MESSAGE)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                <a className="crm-btn crm-btn--secondary" href={`tel:${phone.replace(/\s/g, '')}`}><Icon name="phone" size={16} /> Call</a>
+                <a className="crm-btn crm-btn--secondary" href={`https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(FOLLOWUP_MESSAGE)}`} target="_blank" rel="noopener noreferrer"><Icon name="whatsapp" size={16} /> WhatsApp</a>
               </>
             )}
-            {lead.email && <a className="crm-btn crm-btn--secondary" href={`mailto:${lead.email}`}>Email</a>}
-          </div>
+            {lead.email && <a className="crm-btn crm-btn--secondary" href={`mailto:${lead.email}`}><Icon name="mail" size={16} /> Email</a>}
+          </ActionTray>
         </Section>
       )}
       <Section title="Details">
@@ -141,6 +129,7 @@ export default function LeadsPage() {
   const [totalCount, setTotalCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
   const [selectedLead, setSelectedLead] = useState(null)
 
   // WhatsApp confirmation status, keyed by the same digits-only phone the
@@ -225,7 +214,7 @@ export default function LeadsPage() {
 
     loadLeads()
     return () => { cancelled = true }
-  }, [page, pageSize, query])
+  }, [page, pageSize, query, attempt])
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
   const pageStart = totalCount === 0 ? 0 : (page - 1) * pageSize + 1
@@ -237,7 +226,7 @@ export default function LeadsPage() {
 
   return (
     <div className="crm-page">
-      <PageHeader title="Leads" subtitle="Everyone who submitted an intake form, from every source." />
+      <PageHeader title="Leads" subtitle="Enquiries from all intake forms." />
 
       <p className="crm-metrics-note">WhatsApp confirmations, counted once per number per week</p>
       <Metrics label="WhatsApp confirmations">
@@ -247,24 +236,26 @@ export default function LeadsPage() {
         <MetricTile label="Failed" value={formatCount(statusCounts.failed)} tone={statusCounts.failed ? 'danger' : undefined} />
       </Metrics>
 
-      <div className="crm-toolbar">
-        <SearchField
-          value={searchInput}
-          onChange={setSearchInput}
-          placeholder="Search company, name, email, city or mobile"
-          label="Search leads"
-        />
-        {!loading && <ResultCount shown={totalCount} total={totalCount} noun="lead" filtered={Boolean(query)} />}
-      </div>
+      <RecordList tools={
+        <>
+          <div className="crm-toolbar">
+            <SearchField
+              value={searchInput}
+              onChange={setSearchInput}
+              placeholder="Search company, name, email, city or mobile"
+              label="Search leads"
+            />
+            {!loading && !error && <ResultCount shown={totalCount} total={totalCount} noun="lead" filtered={Boolean(query)} />}
+          </div>
 
-      {error && (
-        <div className="crm-note crm-note--danger" role="alert">
-          <Icon name="alert" size={17} />
-          <div><strong>Could not load leads.</strong> {error}</div>
-        </div>
-      )}
-
-      <section className="crm-card">
+          {error && (
+            <div className="crm-note crm-note--danger" role="alert">
+              <Icon name="alert" size={17} />
+              <div><strong>Could not load leads.</strong> {error}</div>
+            </div>
+          )}
+        </>
+      }>
         <div className="crm-table-scroll">
           <table className="crm-table">
             <thead>
@@ -283,10 +274,12 @@ export default function LeadsPage() {
               ) : leads.length === 0 ? (
                 <tr>
                   <td colSpan={COLUMNS} className="crm-empty-cell">
-                    {query ? (
+                    {error ? (
+                      <ListLoadError onRetry={() => setAttempt(value => value + 1)} />
+                    ) : query ? (
                       <EmptyState title="No leads match your search">Try a different company, name, email or city.</EmptyState>
                     ) : (
-                      <EmptyState icon="filter" title="No leads yet">Leads arrive here when someone fills in an intake form, such as the corporate gifting page.</EmptyState>
+                      <EmptyState icon="leads" title="No leads yet">Leads arrive here when someone fills in an intake form, such as the corporate gifting page.</EmptyState>
                     )}
                   </td>
                 </tr>
@@ -308,8 +301,8 @@ export default function LeadsPage() {
                           {phone ? (
                             <div className="crm-acts crm-cell-main">
                               <span className="crm-mono" title={phone}>{phone}</span>
-                              <RowAction kind="call" href={`tel:${phone.replace(/\s/g, '')}`} label={`Call ${phone}`} />
-                              <RowAction kind="wa" href={`https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(FOLLOWUP_MESSAGE)}`} label={`WhatsApp ${phone}`} external />
+                              <RowAction kind="phone" href={`tel:${phone.replace(/\s/g, '')}`} label={`Call ${phone}`} />
+                              <RowAction kind="whatsapp" href={`https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(FOLLOWUP_MESSAGE)}`} label={`WhatsApp ${phone}`} external />
                             </div>
                           ) : <span className="crm-cell-main crm-empty-value">—</span>}
                           {lead.email ? (
@@ -332,18 +325,20 @@ export default function LeadsPage() {
           </table>
         </div>
 
-        <Pagination
-          page={page}
-          totalPages={totalPages}
-          start={pageStart}
-          end={pageEnd}
-          total={totalCount}
-          pageSize={pageSize}
-          pageSizes={PAGE_SIZES}
-          onPage={changePage}
-          onPageSize={(size) => { setPageSize(size); setPage(1) }}
-        />
-      </section>
+        {!error && (
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            start={pageStart}
+            end={pageEnd}
+            total={totalCount}
+            pageSize={pageSize}
+            pageSizes={PAGE_SIZES}
+            onPage={changePage}
+            onPageSize={(size) => { setPageSize(size); setPage(1) }}
+          />
+        )}
+      </RecordList>
 
       {selectedLead && (
         <LeadDetails

@@ -1,27 +1,33 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { useRecordColumns } from '../../components/crm/useRecordColumns'
 import { useAccess } from '../../lib/access'
 import { formatCount } from '../../lib/format'
 import { balanceText, groupLabel, ledgerRow, narrowLedgers, NO_LEDGER_FILTERS, sortLedgers } from '../../lib/ledgerRecord'
 import { preferredPageSize, useSettings } from '../../lib/settings'
+import { countViews } from '../../components/crm/countViews'
+import RecordTools from '../../components/crm/RecordTools'
 import { Icon } from '../../components/Icon'
 import {
-  BulkBar, Cell, EmptyState, PageHeader, Pagination, ResultCount, RowCheck, RowChevron, RowTitle, SearchField, SkeletonRows, SortHeader, StatusPill, Switch, Toast,
+  BulkBar, Cell, EmptyState, ActionTray, PageHeader, ListLoadError, RecordList, Pagination, RowCheck, RowChevron, RowTitle, SkeletonRows, SortHeader, StatusPill, Switch, Toast,
 } from '../../components/crm/CrmUi'
 import { errorText } from '../parties/partyApi'
+import ColumnsDialog from '../items/ColumnsDialog'
 import DeleteRows from './DeleteRows'
 import { deleteLedgers, fetchBalances, fetchGroups, fetchLedgers, setLedgersActive } from './ledgerApi'
 
 const PAGE_SIZES = [25, 50, 150]
 const PERMISSION = { client: 'clients', vendor: 'vendors', ledger: 'ledgers' }
+const VIEWS = [{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]
+const TYPES = { client: 'Client', vendor: 'Vendor', ledger: 'Ledger' }
 const COLUMNS = [
   // 'auto' because an old rule in index.css gives every second column 72px.
-  { key: 'name', head: 'Ledger name', width: 'auto' },
+  { key: 'name', head: 'Ledger name', width: 'auto', className: 'crm-col-name' },
   { key: 'group', head: 'Group', width: '124px', className: 'crm-hide-sm' },
-  { key: 'gstin', head: 'GSTIN', width: '152px', className: 'crm-hide-sm crm-hide-lg', mono: true },
-  { key: 'pan', head: 'PAN', width: '110px', className: 'crm-hide-sm crm-hide-lg', mono: true },
+  { key: 'gstin', head: 'GSTIN', width: '152px', className: 'crm-hide-sm', mono: true },
+  { key: 'pan', head: 'PAN', width: '110px', className: 'crm-hide-sm', mono: true },
   { key: 'opening', head: 'Opening balance', width: '136px', className: 'crm-num crm-hide-sm', money: true },
-  { key: 'closing', head: 'Closing balance', width: '136px', className: 'crm-num', money: true },
+  { key: 'closing', head: 'Closing balance', width: '136px', className: 'crm-num record-amount', money: true },
 ]
 
 /** Every account in one list. It is loaded whole, so any column can be searched and sorted. */
@@ -41,6 +47,12 @@ export default function LedgersPage() {
   const [reloadKey, setReloadKey] = useState(0)
   const [filters, setFilters] = useState(NO_LEDGER_FILTERS)
   const [sort, setSort] = useState(null)
+  const [choosingColumns, setChoosingColumns] = useState(false)
+  const allColumns = COLUMNS.filter(({ key }) => key !== 'closing' || seesBalances)
+  const standard = allColumns.filter((column) => column.key !== 'pan').map((column) => column.key)
+  const { shown, applyColumns } = useRecordColumns({
+    store: 'dikho-ledger-columns', columns: allColumns, standard, locked: 'name', setFilters, setSort,
+  })
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(() => preferredPageSize(PAGE_SIZES))
   const [checked, setChecked] = useState(() => new Set())
@@ -74,14 +86,18 @@ export default function LedgersPage() {
 
   const { groups, ledgers } = data
   const rows = useMemo(() => ledgers.map((row) => ledgerRow(row, groups, balances)), [ledgers, groups, balances])
-  const matching = useMemo(() => sortLedgers(narrowLedgers(rows, filters, groups), sort), [rows, filters, groups, sort])
+  const candidates = useMemo(() => narrowLedgers(rows, { ...filters, status: '' }, groups), [rows, filters, groups])
+  const counts = useMemo(() => countViews(candidates, (row) => row.active ? 'active' : 'inactive'), [candidates])
+  const matching = useMemo(() => sortLedgers(filters.status ? candidates.filter((row) => row.active === (filters.status === 'active')) : candidates, sort), [candidates, filters.status, sort])
   const totalPages = Math.max(1, Math.ceil(matching.length / pageSize))
   const current = Math.min(page, totalPages)
   const visible = matching.slice((current - 1) * pageSize, current * pageSize)
   const ticked = visible.filter((row) => checked.has(row.id))
-  const columns = COLUMNS.filter(({ key }) => key !== 'closing' || seesBalances)
-  const may = (row, what) => can(`${PERMISSION[row.kind]}.${what}`)
   const canTick = ['ledgers', 'clients', 'vendors'].some((module) => can(`${module}.edit`) || can(`${module}.delete`))
+  const columns = allColumns.filter((column) => shown.includes(column.key))
+  const controlsWidth = 80 + (canTick ? 40 + 78 : 104)
+  const minWidth = columns.reduce((width, column) => width + (column.key === 'name' ? 200 : parseInt(column.width, 10)), controlsWidth)
+  const may = (row, what) => can(`${PERMISSION[row.kind]}.${what}`)
   const columnCount = columns.length + (canTick ? 3 : 2)
   const narrowed = Boolean(filters.search || filters.status || filters.group || filters.hideZero || Object.values(filters.columns).some(Boolean))
 
@@ -115,48 +131,49 @@ export default function LedgersPage() {
   )
 
   return (
-    <div className="crm-page">
-      <PageHeader title="Ledgers" subtitle="Every account: clients, vendors, banks, taxes, income and expenses.">
-        <button type="button" className="crm-btn crm-btn--secondary" onClick={() => navigate('/ledger-groups')}>Groups</button>
+    <div className="crm-page record-page ledgers-page">
+      <PageHeader title="Ledgers">
+        <ActionTray label="List actions">
+          <button type="button" className="crm-btn crm-btn--secondary" onClick={() => navigate('/ledger-groups')}><Icon name="groups" size={16} /> Groups</button>
+        </ActionTray>
         {newButton}
       </PageHeader>
 
-      {ticked.length > 0 ? (
-        <BulkBar count={ticked.length} noun="ledger" onClear={() => setChecked(new Set())}>
-          {ticked.every((row) => may(row, 'edit')) && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => changeStatus(ticked, true)}>Make active</button>}
-          {ticked.every((row) => may(row, 'edit')) && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => changeStatus(ticked, false)}>Make inactive</button>}
-          {ticked.every((row) => may(row, 'delete')) && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => setDeleting(ticked)}><Icon name="trash" size={16} /> Delete</button>}
-        </BulkBar>
-      ) : (
-        <div className="crm-toolbar">
-          <SearchField value={filters.search} onChange={(search) => narrow({ search })} placeholder="Search by name, group, GSTIN or PAN" label="Search ledgers" />
-          <select className="crm-select crm-toolbar-select" aria-label="Status" value={filters.status} onChange={(event) => narrow({ status: event.target.value })}>
-            <option value="">Any status</option><option value="active">Active</option><option value="inactive">Inactive</option>
-          </select>
-          <select className="crm-select crm-toolbar-select" aria-label="Group" value={filters.group} onChange={(event) => narrow({ group: event.target.value })}>
-            <option value="">Any group</option>
-            {groups.map((group) => <option key={group.id} value={group.id}>{groupLabel(groups, group.id)}</option>)}
-          </select>
-          {seesBalances && (
-            <>
-              <label className="crm-toolbar-choice">Balance as on <input type="date" className="crm-input" style={{ width: 'auto' }} value={asOn} onChange={(event) => setAsOn(event.target.value)} /></label>
-              <span className="crm-toolbar-choice is-switch"><Switch checked={filters.hideZero} onChange={(hideZero) => narrow({ hideZero })} label="Hide zero closing balance" /> Hide zero balance</span>
-            </>
+      <RecordList tools={
+        <>
+          {ticked.length > 0 ? (
+            <BulkBar count={ticked.length} noun="ledger" onClear={() => setChecked(new Set())}>
+              {ticked.every((row) => may(row, 'edit')) && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => changeStatus(ticked, true)}>Make active</button>}
+              {ticked.every((row) => may(row, 'edit')) && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => changeStatus(ticked, false)}>Make inactive</button>}
+              {ticked.every((row) => may(row, 'delete')) && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => setDeleting(ticked)}><Icon name="trash" size={16} /> Delete</button>}
+            </BulkBar>
+          ) : (
+            <RecordTools noun="ledgers" views={VIEWS} view={filters.status} viewLabel="Status" onView={(status) => narrow({ status })}
+              counts={loading || error ? null : counts} filters={filters} columns={columns} narrow={narrow} placeholder="Search ledgers"
+              onColumns={() => setChoosingColumns(true)} reset={narrowed || asOn ? () => { narrow(NO_LEDGER_FILTERS); setAsOn('') } : null}>
+              <select className="crm-select crm-toolbar-select" aria-label="Group" value={filters.group} onChange={(event) => narrow({ group: event.target.value })}>
+                <option value="">Any group</option>
+                {groups.map((group) => <option key={group.id} value={group.id}>{groupLabel(groups, group.id)}</option>)}
+              </select>
+              {seesBalances && (
+                <>
+                  <label className="crm-toolbar-choice">Balance on <input type="date" className="crm-input" style={{ width: 'auto' }} value={asOn} onChange={(event) => { setAsOn(event.target.value); goTo(1) }} /></label>
+                  <span className="crm-toolbar-choice is-switch"><Switch checked={filters.hideZero} onChange={(hideZero) => narrow({ hideZero })} label="Hide zero closing balance" /> Hide zero balance</span>
+                </>
+              )}
+            </RecordTools>
           )}
-          {!loading && !error && <ResultCount shown={matching.length} total={matching.length} noun="ledger" filtered={narrowed} />}
-        </div>
-      )}
 
-      {(error || actionError || balanceError) && (
-        <div className="crm-note crm-note--danger" role="alert">
-          <Icon name="alert" size={17} />
-          <div><strong>{error ? 'Could not load ledgers.' : actionError ? 'That did not work.' : 'Could not load closing balances.'}</strong> {error || actionError || balanceError}</div>
-        </div>
-      )}
-
-      <section className="crm-card">
+          {(error || actionError || balanceError) && (
+            <div className="crm-note crm-note--danger" role="alert">
+              <Icon name="alert" size={17} />
+              <div><strong>{error ? 'Could not load ledgers.' : actionError ? 'That did not work.' : 'Could not load closing balances.'}</strong> {error || actionError || balanceError}</div>
+            </div>
+          )}
+        </>
+      }>
         <div className="crm-table-scroll">
-          <table className="crm-table">
+          <table className="crm-table crm-table--wide" style={{ '--crm-table-min': `${minWidth}px` }}>
             <thead>
               <tr>
                 {canTick && (
@@ -165,17 +182,8 @@ export default function LedgersPage() {
                   </th>
                 )}
                 {columns.map(({ key, head, width, className }) => <SortHeader key={key} column={key} sort={sort} onSort={(next) => { setSort(next); goTo(1) }} className={className} style={{ width }}>{head}</SortHeader>)}
-                <SortHeader column="active" sort={sort} onSort={(next) => { setSort(next); goTo(1) }} className="crm-hide-sm" style={{ width: canTick ? '68px' : '104px' }}>Status</SortHeader>
+                <SortHeader column="active" sort={sort} onSort={(next) => { setSort(next); goTo(1) }} className="crm-hide-sm" style={{ width: canTick ? '78px' : '104px' }}>Status</SortHeader>
                 <th className="crm-col-acts" aria-label="Actions" />
-              </tr>
-              <tr className="crm-col-search crm-hide-sm">
-                {canTick && <th />}
-                {columns.map(({ key, head, className }) => (
-                  <th key={key} className={className}>
-                    <input value={filters.columns[key] || ''} aria-label={`Search ${head.toLowerCase()}`} autoComplete="off" onChange={(event) => narrow({ columns: { ...filters.columns, [key]: event.target.value } })} />
-                  </th>
-                ))}
-                <th /><th />
               </tr>
             </thead>
             <tbody>
@@ -183,7 +191,7 @@ export default function LedgersPage() {
                 <tr>
                   <td colSpan={columnCount} className="crm-empty-cell">
                     {error ? (
-                      <EmptyState icon="listBullet" title="Nothing to show" action={<button type="button" className="crm-btn crm-btn--secondary" onClick={() => setReloadKey(reloadKey + 1)}>Try again</button>} />
+                      <ListLoadError onRetry={() => setReloadKey(reloadKey + 1)} />
                     ) : narrowed ? (
                       <EmptyState title="No ledgers match" action={<button type="button" className="crm-btn crm-btn--secondary" onClick={() => narrow(NO_LEDGER_FILTERS)}>Clear search and filters</button>}>Try part of the name, or another group.</EmptyState>
                     ) : (
@@ -196,7 +204,10 @@ export default function LedgersPage() {
                   {canTick && <td className="crm-col-check crm-hide-sm"><RowCheck label={`Select ${row.name}`} checked={checked.has(row.id)} onChange={(on) => tick([row.id], on)} /></td>}
                   {columns.map(({ key, className, mono, money }) => (
                     <td key={key} className={className}>
-                      {key === 'name' ? <RowTitle name={row.name} onOpen={() => navigate(`/ledgers/${row.id}`)} />
+                      {key === 'name' ? <div className="record-identity">
+                          <RowTitle name={row.name} sub={TYPES[row.kind]} onOpen={() => navigate(`/ledgers/${row.id}`)} />
+                          <span className="record-mobile-meta">{[row.group, row.active ? 'Active' : 'Inactive'].filter(Boolean).join(' · ')}</span>
+                        </div>
                         : <Cell mono={mono || money} main={money ? (row[key] === null ? '' : balanceText(row[key])) : row[key]} />}
                     </td>
                   ))}
@@ -221,8 +232,10 @@ export default function LedgersPage() {
           <Pagination page={current} totalPages={totalPages} start={matching.length === 0 ? 0 : (current - 1) * pageSize + 1} end={Math.min(current * pageSize, matching.length)} total={matching.length}
             pageSize={pageSize} pageSizes={PAGE_SIZES} onPage={goTo} onPageSize={(size) => { setPageSize(size); goTo(1) }} />
         )}
-      </section>
+      </RecordList>
 
+      {choosingColumns && <ColumnsDialog columns={allColumns} shown={shown} standard={standard} locked="name"
+        onClose={() => setChoosingColumns(false)} onApply={(keys) => { applyColumns(keys); setChoosingColumns(false) }} />}
       {deleting && (
         <DeleteRows noun="ledger" rows={deleting} remove={deleteLedgers} onClose={() => setDeleting(null)}
           onDeleted={(ids) => {

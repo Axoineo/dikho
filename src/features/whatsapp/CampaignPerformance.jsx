@@ -48,7 +48,7 @@ export default function CampaignPerformance() {
   const outstanding = t ? t.failed + t.notSent : 0
 
   return (
-    <div className="wa-page">
+    <div className="wa-page crm-page-inset">
       <Link to="/whatsapp/campaigns" className="wa-back"><Icon name="back" size={15} /> Campaigns</Link>
       <PageHeader
         title={c?.name ?? 'Campaign'}

@@ -5,9 +5,9 @@ import { ContactImportReview } from './ContactImport'
 import ErasePerson from './ErasePerson'
 import { importSummary } from './labels'
 import { useAccess } from '../../lib/access'
-import { ResultCount, SearchField } from '../../components/crm/CrmUi'
+import { RecordList, ResultCount, SearchField } from '../../components/crm/CrmUi'
 import {
-  Alert, Avatar, Badge, EmptyState, PageHeader, Panel, Spinner, Table, Td, Th,
+  Alert, Avatar, Badge, EmptyState, PageHeader, Spinner, Table, Td, Th,
 } from './ui'
 
 // A page at a time: lists run to thousands, and all of them in the document at
@@ -60,6 +60,7 @@ export default function WhatsAppContacts() {
   const [loadingMore, setLoadingMore] = useState(false)
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [loadError, setLoadError] = useState('')
   const [notice, setNotice] = useState(null)
   const [dragging, setDragging] = useState(false)
   const [pendingFile, setPendingFile] = useState(null)
@@ -73,6 +74,7 @@ export default function WhatsAppContacts() {
   const load = useCallback((term) => {
     const request = ++requestRef.current
     setLoading(true)
+    setLoadError('')
     apiGet(`/contacts?limit=${PAGE_SIZE}&search=${encodeURIComponent(term)}`)
       .then((data) => {
         if (request !== requestRef.current) return
@@ -80,7 +82,7 @@ export default function WhatsAppContacts() {
         setTotal(data.total ?? data.contacts.length)
         setNextCursor(data.nextCursor ?? null)
       })
-      .catch((err) => { if (request === requestRef.current) setNotice({ tone: 'error', text: err.message }) })
+      .catch((err) => { if (request === requestRef.current) setLoadError(err.message) })
       .finally(() => { if (request === requestRef.current) setLoading(false) })
   }, [])
 
@@ -163,10 +165,10 @@ export default function WhatsAppContacts() {
   }
 
   return (
-    <div className="wa-page">
+    <div className="wa-page crm-page-inset">
       <PageHeader
         title="Contacts"
-        subtitle="The audience pool for every campaign. Import from Excel, CSV or JSON."
+        subtitle="WhatsApp campaign audience and subscription status."
       />
 
       {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
@@ -191,8 +193,7 @@ export default function WhatsAppContacts() {
       >
         <Icon name="upload" size={16} />
         <span>
-          Drop an Excel, CSV or JSON file, or click to choose. The columns are found for you and every number is
-          checked; you can correct the columns before saving.
+          Choose or drop an Excel, CSV or JSON file. Review columns and phone numbers before saving.
         </span>
         <input
           ref={inputRef}
@@ -202,16 +203,6 @@ export default function WhatsAppContacts() {
           onChange={(e) => handleFile(e.target.files?.[0])}
         />
       </div>}
-
-      <div className="crm-toolbar mb-2.5 mt-3.5">
-        <SearchField
-          value={search}
-          onChange={setSearch}
-          placeholder="Search name, phone or company"
-          label="Search contacts"
-        />
-        <ResultCount total={total} shown={total} noun="contact" filtered={!!search.trim()} />
-      </div>
 
       {can('wa_contacts.delete') && can('inbox.delete') && (
         <ErasePerson
@@ -226,18 +217,27 @@ export default function WhatsAppContacts() {
         />
       )}
 
-      <Panel>
-
-        {selected.size > 0 && (
+      <RecordList tools={
+        <div className="crm-toolbar">
+          <SearchField
+            value={search}
+            onChange={setSearch}
+            placeholder="Search name, phone or company"
+            label="Search contacts"
+          />
+          {!loading && !loadError && <ResultCount total={total} shown={total} noun="contact" filtered={!!search.trim()} />}
+        </div>
+      }>
+        {!loadError && selected.size > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3.5 border-b border-line
             bg-brand-soft px-3.5 py-2.5 text-[12.8px]">
             <span><strong>{selected.size}</strong> selected</span>
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               {can('wa_contacts.delete') && <><button
                 type="button"
                 onClick={() => handleDelete('selected')}
                 disabled={deleting}
-                className="font-medium text-red-400 underline hover:text-red-300"
+                className="crm-btn crm-btn--secondary crm-btn--sm crm-btn--destructive"
               >
                 {deleting ? 'Deleting…' : 'Delete selected'}
               </button>
@@ -245,7 +245,7 @@ export default function WhatsAppContacts() {
                 type="button"
                 onClick={() => handleDelete('all')}
                 disabled={deleting}
-                className="font-medium text-red-400 underline hover:text-red-300"
+                className="crm-btn crm-btn--secondary crm-btn--sm crm-btn--destructive"
               >
                 Delete all
               </button></>}
@@ -262,8 +262,15 @@ export default function WhatsAppContacts() {
 
         {loading ? (
           <EmptyState>Loading contacts…</EmptyState>
+        ) : loadError ? (
+          <EmptyState title="Could not load contacts">
+            <p role="alert">{loadError}</p>
+            <button type="button" className="crm-btn crm-btn--secondary" onClick={() => load(search)}>Try again</button>
+          </EmptyState>
         ) : contacts.length === 0 ? (
-          <EmptyState title="Nothing here yet">Import a spreadsheet to build your audience.</EmptyState>
+          <EmptyState title={search.trim() ? 'No matching contacts' : 'No contacts yet'}>
+            {search.trim() ? 'Try a different name, phone number or company.' : 'Your WhatsApp audience will appear here.'}
+          </EmptyState>
         ) : phone ? (
           <div>
             {contacts.map((contact) => (
@@ -327,7 +334,7 @@ export default function WhatsAppContacts() {
             ))}
           </Table>
         )}
-        {nextCursor && !loading && (
+        {nextCursor && !loading && !loadError && (
           <div ref={sentinelRef} className="flex justify-center border-t border-line-soft py-3">
             {loadingMore ? <Spinner /> : (
               <button type="button" onClick={loadMore} className="min-h-[44px] rounded-full px-4 text-[13px] font-medium text-brand-ink">
@@ -336,7 +343,7 @@ export default function WhatsAppContacts() {
             )}
           </div>
         )}
-      </Panel>
+      </RecordList>
     </div>
   )
 }

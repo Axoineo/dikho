@@ -1,3 +1,4 @@
+import { PageHeader } from '../../components/crm/CrmUi'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
@@ -50,18 +51,14 @@ export default function EmailTemplates() {
   const canManage = can('email_templates.manage')
   const templates = data?.templates ?? []
   return (
-    <div className="em-page" style={{ paddingBottom: 96 }}>
-      <div className="page-header">
-        <div>
-          <h1>Templates</h1>
-          <p>Approved wording and layouts your team starts from, with every earlier version kept.</p>
-        </div>
+    <div className="em-page crm-page-inset" style={{ paddingBottom: 96 }}>
+      <PageHeader title="Templates" subtitle="Approved email layouts, wording and version history.">
         {canManage && (
-          <button type="button" className="em-btn em-btn-primary" onClick={() => navigate('/email/templates/new')}>
+          <button type="button" className="crm-btn crm-btn--primary" onClick={() => navigate('/email/templates/new')}>
             <Icon name="plus" size={16} /> New template
           </button>
         )}
-      </div>
+      </PageHeader>
       {error && <Banner tone="danger" title="Could not load templates">{error}</Banner>}
       {!data && !error && <div className="em-card"><div className="em-skeleton" style={{ height: 160 }} aria-hidden="true" /></div>}
       {data && (templates.length === 0 ? (

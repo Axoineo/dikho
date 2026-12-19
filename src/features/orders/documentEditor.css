@@ -1,0 +1,90 @@
+.document-editor .crm-order-lines:not(.is-account) :is(.crm-order-line, .crm-order-head) { column-gap: 6px; }
+.document-editor .crm-action-tray .crm-icon-btn { background: transparent; border: 0; color: var(--brand-ink); }
+.document-editor .crm-action-tray .crm-icon-btn[aria-disabled=true] { color: var(--muted); opacity: .5; cursor: default; }
+.document-editor .crm-action-tray .crm-icon-btn:not([aria-disabled=true]):hover { background: var(--brand-blue-soft); }
+.document-editor .crm-action-tray .crm-flip { display: flex; }
+.document-editor .crm-action-tray > .crm-btn { flex-direction: row; }
+.document-editor .crm-note > svg { flex-shrink: 0; }
+.document-editor .crm-order-head {
+  padding-block: 9px;
+  background: var(--crm-head-bg);
+  box-shadow: 16px 0 var(--crm-head-bg), -16px 0 var(--crm-head-bg);
+}
+.document-editor .crm-order-number {
+  color: var(--brand-ink);
+  font-weight: 500;
+  text-align: center;
+}
+.document-editor .crm-order-line input[inputmode=decimal] { text-align: right; font-variant-numeric: tabular-nums; }
+.document-editor .crm-order-sum { font-weight: 500; }
+.document-editor .crm-sum-list .is-grand {
+  background: var(--brand-blue-soft);
+  padding: 12px;
+  border: 0;
+  border-radius: var(--crm-radius-sm);
+}
+.document-editor .is-grand strong { color: var(--brand-ink); overflow-wrap: anywhere; }
+.document-running-total {
+  display: flex;
+  order: 1;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--muted);
+  cursor: pointer;
+}
+.document-running-total strong {
+  font-weight: 500;
+  font-size: var(--crm-text-xl);
+  color: var(--brand-ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.document-running-total:hover strong { text-decoration: underline; }
+.document-running-total:focus-visible { outline: 2px solid var(--focus-ring); }
+@media (min-width: 1241px) {
+  .document-details:has(> :nth-child(5)) { grid-template-columns: 1fr 1.4fr 1.2fr 1fr 1.1fr; }
+}
+@media (min-width: 1241px) and (max-width: 1350px) {
+  .document-editor .crm-order-lines.has-discount:not(.is-account) :is(.crm-order-line, .crm-order-head) {
+    grid-template-columns: 18px minmax(144px, 1fr) 78px 66px 78px 86px 112px 82px 96px 64px;
+  }
+}
+@media (max-width: 1240px) {
+  .document-editor .document-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .document-details:has(> :nth-child(5)) > :first-child { grid-column: 1 / -1; }
+  .document-editor .crm-order-lines .crm-order-line { border: 1px solid var(--line); border-radius: var(--crm-radius-sm); padding: 10px; margin-bottom: 10px; }
+  .document-editor .crm-order-line .crm-order-number {
+    display: block;
+    grid-column: 1 / 4;
+    grid-row: 1;
+    justify-self: start;
+    align-self: center;
+    padding: 4px 8px;
+    background: var(--brand-blue-soft);
+    border-radius: 6px;
+  }
+  .document-editor .crm-order-number::before { content: "Line "; }
+  .document-editor .crm-order-lines .crm-order-line > .crm-order-acts { grid-row: 1; grid-column: 4 / -1; }
+}
+@media (max-width: 760px) {
+  .document-details > :not(:nth-last-child(-n+2)) { grid-column: 1 / -1; }
+  .document-details .crm-affix-edit > .crm-input + .crm-select { width: 60%; padding-left: 6px; padding-right: 18px; background-position: right 4px center; }
+  .document-editor .crm-order-tools > .crm-field { flex-basis: 40%; }
+  .document-editor .crm-sheet-bar { gap: 6px; padding-block: 6px 10px; }
+  .document-editor .crm-sheet-bar .crm-btn { padding-inline: 7px; font-size: var(--crm-text-sm); }
+  .document-running-total { order: -1; flex: 1 1 100%; min-height: 34px; padding: 0; text-align: left; }
+  .document-running-total strong { margin-left: auto; font-size: var(--crm-text-lg); }
+  .document-editor .crm-action-tray { margin-left: auto; }
+  .document-editor .crm-header-actions:has(> .crm-action-tray:only-child) { width: auto; }
+}
+@media (max-width: 400px) {
+  .document-editor .crm-sheet-bar:has(> :nth-child(5):not(.crm-hint)) .crm-btn { flex: 1 1 45%; }
+}
+@media (max-width: 350px) {
+  .document-editor .document-details { grid-template-columns: minmax(0, 1fr); }
+  .document-editor .crm-sum-list > div:has(> .crm-select) { flex-wrap: wrap; gap: 4px; }
+}

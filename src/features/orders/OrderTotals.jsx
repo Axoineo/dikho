@@ -8,7 +8,7 @@ import { GST_RATES } from '../../lib/itemRecord'
 import { BASES, blankCharge, GST_TYPES, MAX_CHARGES, ROUND_METHODS } from '../../lib/orderRecord'
 
 /** Charges, what is added or taken off after tax, and what it all comes to. */
-export default function OrderTotals({ form, amend, totals, shown, ledgers, readOnly, onAddLedger, assessable = false }) {
+export default function OrderTotals({ headingRef, recalculated, form, amend, totals, shown, ledgers, readOnly, onAddLedger, assessable = false }) {
   const { can } = useAccess()
   const changeRow = (list, key, changes) => amend((current) => ({ [list]: current[list].map((row) => (row.key === key ? { ...row, ...changes } : row)) }))
   const used = new Set([...form.charges, ...form.adjustments].map((row) => row.ledger_id))
@@ -77,7 +77,7 @@ export default function OrderTotals({ form, amend, totals, shown, ledgers, readO
   const line = (label, amount) => <div><span>{label}</span><strong>{formatRupees(amount)}</strong></div>
 
   return (
-    <FormCard title="Totals">
+    <FormCard headingRef={headingRef} icon={headingRef && 'wallet'} title={recalculated ? 'Recalculated totals' : 'Totals'}>
       {rows('charges', 'Charge', totals.charges.map((row) => row.amount))}
       <p className="crm-sum-sub">{addRow('charges', 'charge', 'Add a charge')}</p>
       <div className="crm-sum-list">
@@ -105,7 +105,7 @@ export default function OrderTotals({ form, amend, totals, shown, ledgers, readO
         </div>
         {typed('round_off', 'Round off', totals.round_off)}
         {shown.round_off && <span className="crm-hint is-error">{shown.round_off}</span>}
-        <div className="is-grand"><span>Grand total</span><strong>{formatRupees(totals.total)}</strong></div>
+        <div className="is-grand"><span>{recalculated ? 'Recalculated total' : 'Grand total'}</span><strong>{formatRupees(totals.total)}</strong></div>
         {shown.total && <span className="crm-hint is-error" role="alert">{shown.total}</span>}
       </div>
     </FormCard>

@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
 import { SearchableSelect } from '../../components/SearchableSelect'
 import { ConfirmDialog, Field, StatusPill, Toast } from '../../components/crm/CrmUi'
+import { DocumentActions, DocumentBar } from '../orders/DocumentActions'
 import FormPage, { FormCard, FormLoading } from '../../components/crm/FormPage'
 import { DocumentsField } from '../../components/crm/PartyFields'
 import { useAccess } from '../../lib/access'
@@ -131,6 +132,7 @@ function Form({ invoice, copyOf, order: forOrder, quote: forQuote, choices: load
   const [open, setOpen] = useState(null)
   const [groups, setGroups] = useState(null)
   const [balance, setBalance] = useState(null)
+  const totalsHeading = useRef(null)
   const opened = useRef(false)
 
   const number = useOrderNumber({ document: INVOICE.key, order: invoice, form })
@@ -273,9 +275,6 @@ function Form({ invoice, copyOf, order: forOrder, quote: forQuote, choices: load
       </div>
     )
   }
-  const arrow = (to, icon, words) => (to
-    ? <Link className="crm-icon-btn crm-icon-btn--outline" to={`${INVOICE.path}/${to}`} aria-label={words} title={words}><Icon name={icon} size={16} /></Link>
-    : <span className="crm-icon-btn crm-icon-btn--outline" aria-disabled="true" title={words}><Icon name={icon} size={16} /></span>)
   const banks = choices.banks || []
   const savedFiles = (invoice?.files || []).filter((row) => !removedFiles.includes(row))
   const state = invoice ? paymentState(invoice) : null
@@ -284,21 +283,18 @@ function Form({ invoice, copyOf, order: forOrder, quote: forQuote, choices: load
 
   return (
     <>
-      <FormPage
+      <FormPage className="record-editor document-editor"
         title={invoice ? `Invoice ${invoice.invoice_number}` : 'New invoice'}
         subtitle={invoice ? form.company : null}
         onBack={() => navigate(INVOICE.path)} onSave={save} canRepeat={!invoice} readOnly={readOnly} dirty={dirty} busy={busy} error={error}
         problems={Object.keys(shown).length}
         headerActions={<>
           {state && <StatusPill tone={PAYMENT_TONES[state]}>{paymentLabel(state)}</StatusPill>}
-          <span className="crm-flip">{arrow(neighbours.previous, 'chevron', 'Previous invoice')}</span>
-          {arrow(neighbours.next, 'chevron', 'Next invoice')}
-          {invoice && <Link className="crm-btn crm-btn--secondary" to={`${INVOICE.path}/${invoice.id}/print`}><Icon name="file" size={16} /> PDF</Link>}
-          {can('settings.manage') && choices.settings && (
-            <button type="button" className="crm-icon-btn crm-icon-btn--outline" onClick={() => setOpen('settings')} aria-label="Settings of invoices" title="Settings"><Icon name="sliders" size={16} /></button>
-          )}
+          <DocumentActions kind={INVOICE} record={invoice} neighbours={neighbours}
+            onSettings={can('settings.manage') && choices.settings ? () => setOpen('settings') : null} />
         </>}
-        barActions={!readOnly && <button type="button" className="crm-btn crm-btn--secondary" disabled={busy} onClick={() => save(false, true)}>Save and print</button>}
+        barActions={<DocumentBar readOnly={readOnly} busy={busy} onPrint={() => save(false, true)} headingRef={totalsHeading}
+          label="Invoice total" amount={totals.total} />}
       >
         {cancelled && (
           <div className="crm-note" role="status">
@@ -317,16 +313,16 @@ function Form({ invoice, copyOf, order: forOrder, quote: forQuote, choices: load
         {invoice?.quote_id && <p className="crm-hint">Made from a quote. {can('quotes.view') && <Link to={`${QUOTE.path}/${invoice.quote_id}`}>Open the quote</Link>}</p>}
         {forOrder && <div className="crm-note crm-note--info" role="status"><Icon name="copy" size={17} /><div>For sales order {forOrder.order_number || forOrder.id}: its client, lines and charges. Check them before you save.</div></div>}
 
-        <FormCard>
-          <div className="crm-grid crm-grid--4">
+        <FormCard title="Invoice details" icon="file">
+          <div className="crm-grid crm-grid--4 document-details">
             <Field {...label('title', 'Title')}><input {...text('title', TITLE_MAX)} placeholder={choices.settings?.title || 'Tax Invoice'} /></Field>
             <OrderNumber number={number} document={INVOICE.key} label="Invoice number" id="invoice-number" form={form} problem={shown.order_number} onType={(value) => put({ order_number: value })} />
             <Field {...label('order_date', 'Invoice date', true)}><input type="date" {...text('order_date')} /></Field>
-            <SearchableSelect label="For sales order" value={form.sales_order_id} options={orderOptions} onChange={chooseOrder} placeholder="Not for a sales order" searchPlaceholder="Search sales orders" disabled={readOnly} />
+            <SearchableSelect label="For sales order" value={form.sales_order_id} options={orderOptions} onChange={chooseOrder} placeholder="None" searchPlaceholder="Search sales orders" disabled={readOnly} />
           </div>
         </FormCard>
 
-        <FormCard title="Client">
+        <FormCard icon="clients" title="Client and delivery">
           <div className="crm-grid crm-grid--4">
             <Field className="crm-span-2" hint={shown.party || (balance === null ? null : `Current balance: ${balanceText(balance)}`)} hintTone={shown.party ? 'error' : undefined}>
               <div className="crm-with-add">
@@ -350,12 +346,12 @@ function Form({ invoice, copyOf, order: forOrder, quote: forQuote, choices: load
           </div>
         </FormCard>
 
-        <OrderLines kind={INVOICE} form={form} amend={amend} totals={totals} shown={shown} catalogue={catalogue} salesLines={[]} readOnly={readOnly}
+        <OrderLines headingIcon="items" kind={INVOICE} form={form} amend={amend} totals={totals} shown={shown} catalogue={catalogue} salesLines={[]} readOnly={readOnly}
           onAddLedger={addLedger} onOpened={() => { opened.current = true }} onItemAdded={(item) => setCatalogue((old) => ({ ...old, items: [...old.items, item] }))} />
 
         <div className="crm-order-end">
           <div>
-            <FormCard title="Notes">
+            <FormCard icon="note" title="Terms and documents">
               <Field {...label('terms', 'Terms and conditions')}><textarea {...text('terms', TERMS_MAX)} className="crm-input crm-textarea" rows={6} /></Field>
               <Field {...label('bank_ledger_id', 'Bank account on the PDF')} hint={banks.length ? null : 'Add a bank account on the Ledgers page to print it here.'}>
                 <select id="invoice-bank_ledger_id" className="crm-select" value={form.bank_ledger_id ?? ''} onChange={(event) => put({ bank_ledger_id: event.target.value ? Number(event.target.value) : null })}>
@@ -374,7 +370,7 @@ function Form({ invoice, copyOf, order: forOrder, quote: forQuote, choices: load
               </div>
             </FormCard>
 
-            <FormCard title="Payment received">
+            <FormCard icon="receipt" title="Payment received">
               {form.payments.map((row, index) => {
                 const at = `payment ${index + 1}`
                 const wrong = (name) => shown[`payment:${row.key}:${name}`]
@@ -427,7 +423,7 @@ function Form({ invoice, copyOf, order: forOrder, quote: forQuote, choices: load
               </div>
             </FormCard>
           </div>
-          <OrderTotals form={form} amend={amend} totals={totals} shown={shown} ledgers={catalogue.ledgers} readOnly={readOnly} onAddLedger={addLedger} assessable />
+          <OrderTotals headingRef={totalsHeading} form={form} amend={amend} totals={totals} shown={shown} ledgers={catalogue.ledgers} readOnly={readOnly} onAddLedger={addLedger} assessable />
         </div>
       </FormPage>
 

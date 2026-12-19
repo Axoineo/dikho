@@ -1,3 +1,4 @@
+import { PageHeader } from '../../components/crm/CrmUi'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
@@ -103,13 +104,8 @@ export default function EmailSettings() {
   const outcomeCopy = outcome ? CONNECT_OUTCOMES[outcome] ?? CONNECT_OUTCOMES.failed : null
 
   return (
-    <div className="em-page em-settings">
-      <div className="page-header">
-        <div>
-          <h1>Email settings</h1>
-          <p>Connect mailboxes and decide who may read and answer them.</p>
-        </div>
-      </div>
+    <div className="em-page em-settings crm-page-inset">
+      <PageHeader title="Email settings" subtitle="Connect mailboxes and decide who may read and answer them." />
 
       {outcomeCopy && <Banner tone={outcomeCopy[0]}>{outcomeCopy[1]}</Banner>}
       {error && <Banner tone="danger" title="Could not load mailboxes">{error}</Banner>}

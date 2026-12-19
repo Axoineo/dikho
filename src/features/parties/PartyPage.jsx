@@ -3,7 +3,7 @@ import { isActiveStatus } from '../../lib/status'
 import { capital } from '../../lib/format'
 import { Icon } from '../../components/Icon'
 import {
-  BulkBar, EmptyState, PageHeader, Pagination, ResultCount, RowCheck, RowChevron, RowTitle, ShareLink, SkeletonRows,
+  BulkBar, EmptyState, ActionTray, PageHeader, ListLoadError, RecordList, Pagination, ResultCount, RowCheck, RowChevron, RowTitle, ShareLink, SkeletonRows,
   SortHeader, StatusPill, Switch, Toast,
 } from '../../components/crm/CrmUi'
 import DeleteParties from './DeleteParties'
@@ -42,48 +42,52 @@ export default function PartyPage({
   return (
     <div className="crm-page">
       <PageHeader title={capital(kind.many)} subtitle={subtitle}>
-        <ShareLink {...share} />
-        {may.create && (
-          <button type="button" className="crm-btn crm-btn--secondary" onClick={() => list.setImporting(true)}><Icon name="upload" size={16} /> Import</button>
-        )}
-        {may.export && (
-          <button type="button" className="crm-btn crm-btn--secondary" onClick={() => list.exportList(null)} disabled={exporting || total === 0}
-            title={narrowed ? `Exports the ${kind.many} this search and these filters match` : `Exports every ${kind.one}`}>
-            <Icon name="download" size={16} /> {exporting ? 'Exporting…' : 'Export'}
-          </button>
-        )}
+        <ActionTray label="List actions">
+          <ShareLink {...share} />
+          {may.create && (
+            <button type="button" className="crm-btn crm-btn--secondary" onClick={() => list.setImporting(true)}><Icon name="upload" size={16} /> Import</button>
+          )}
+          {may.export && (
+            <button type="button" className="crm-btn crm-btn--secondary" onClick={() => list.exportList(null)} disabled={exporting || total === 0}
+              title={narrowed ? `Exports the ${kind.many} this search and these filters match` : `Exports every ${kind.one}`}>
+              <Icon name="download" size={16} /> {exporting ? 'Exporting…' : 'Export'}
+            </button>
+          )}
+        </ActionTray>
         {newButton}
       </PageHeader>
 
-      {ticked.length > 0 ? (
-        <BulkBar count={ticked.length} noun={kind.one} onClear={list.clearTicks}>
-          {may.edit && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => list.changeStatus(tickedIds, true)}>Make active</button>}
-          {may.edit && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => list.changeStatus(tickedIds, false)}>Make inactive</button>}
-          {may.export && <button type="button" className="crm-btn crm-btn--secondary" disabled={exporting} onClick={() => list.exportList(tickedIds)}><Icon name="download" size={16} /> Export</button>}
-          {may.delete && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => list.setDeleting(ticked)}><Icon name="trash" size={16} /> Delete</button>}
-        </BulkBar>
-      ) : (
-        <div className="crm-toolbar">
-          {search}
-          <button type="button" className={`crm-btn crm-btn--secondary${filtersOpen ? ' is-open' : ''}`} onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} aria-controls={filtersId}>
-            <Icon name="filter" size={16} /> Filters
-            {filterCount > 0 && <span className="crm-badge">{filterCount}</span>}
-          </button>
-          {!loading && !error && <ResultCount shown={total} total={total} noun={kind.one} filtered={narrowed} />}
-        </div>
-      )}
+      <RecordList tools={
+        <>
+          {ticked.length > 0 ? (
+            <BulkBar count={ticked.length} noun={kind.one} onClear={list.clearTicks}>
+              {may.edit && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => list.changeStatus(tickedIds, true)}>Make active</button>}
+              {may.edit && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => list.changeStatus(tickedIds, false)}>Make inactive</button>}
+              {may.export && <button type="button" className="crm-btn crm-btn--secondary" disabled={exporting} onClick={() => list.exportList(tickedIds)}><Icon name="download" size={16} /> Export</button>}
+              {may.delete && <button type="button" className="crm-btn crm-btn--secondary" onClick={() => list.setDeleting(ticked)}><Icon name="trash" size={16} /> Delete</button>}
+            </BulkBar>
+          ) : (
+            <div className="crm-toolbar">
+              {search}
+              <button type="button" className={`crm-btn crm-btn--secondary${filtersOpen ? ' is-open' : ''}`} onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} aria-controls={filtersId}>
+                <Icon name="filter" size={16} /> Filters
+                {filterCount > 0 && <span className="crm-badge">{filterCount}</span>}
+              </button>
+              {!loading && !error && <ResultCount shown={total} total={total} noun={kind.one} filtered={narrowed} />}
+            </div>
+          )}
 
-      {chips}
-      {filtersOpen && <section className="filter-panel" id={filtersId} aria-label="Filters">{filterBoxes}</section>}
+          {chips}
+          {filtersOpen && <section className="filter-panel" id={filtersId} aria-label="Filters">{filterBoxes}</section>}
 
-      {(error || actionError) && (
-        <div className="crm-note crm-note--danger" role="alert">
-          <Icon name="alert" size={17} />
-          <div><strong>{error ? `Could not load ${kind.many}.` : 'That did not work.'}</strong> {error || actionError}</div>
-        </div>
-      )}
-
-      <section className="crm-card">
+          {(error || actionError) && (
+            <div className="crm-note crm-note--danger" role="alert">
+              <Icon name="alert" size={17} />
+              <div><strong>{error ? `Could not load ${kind.many}.` : 'That did not work.'}</strong> {error || actionError}</div>
+            </div>
+          )}
+        </>
+      }>
         <div className="crm-table-scroll">
           <table className="crm-table">
             <thead>
@@ -109,8 +113,7 @@ export default function PartyPage({
                 <tr>
                   <td colSpan={columnCount} className="crm-empty-cell">
                     {error ? (
-                      <EmptyState icon={kind.many} title="Nothing to show"
-                        action={<button type="button" className="crm-btn crm-btn--secondary" onClick={list.reload}>Try again</button>} />
+                      <ListLoadError onRetry={list.reload} />
                     ) : narrowed ? (
                       <EmptyState title={`No ${kind.many} match`}
                         action={<button type="button" className="crm-btn crm-btn--secondary" onClick={showAll}>Clear search and filters</button>}>
@@ -169,7 +172,7 @@ export default function PartyPage({
             onPageSize={list.setPageSize}
           />
         )}
-      </section>
+      </RecordList>
 
       {selected && (
         <Details

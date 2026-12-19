@@ -1,3 +1,4 @@
+import { PageHeader } from '../../components/crm/CrmUi'
 import { useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { useAccess } from '../../lib/access'
@@ -56,13 +57,8 @@ export default function EmailConsent() {
           : { tone: '', icon: 'shield', title: 'No consent recorded', text: 'Campaigns are not sent to this address.' }
 
   return (
-    <div className="em-page" style={{ paddingBottom: 96 }}>
-      <div className="page-header">
-        <div>
-          <h1>Consent</h1>
-          <p>Who has agreed to marketing email, who asked to stop, and which addresses must not be emailed.</p>
-        </div>
-      </div>
+    <div className="em-page crm-page-inset" style={{ paddingBottom: 96 }}>
+      <PageHeader title="Consent" subtitle="Marketing consent, opt-outs and blocked addresses." />
 
       <div className="em-consent">
         <section className="em-card" aria-labelledby="em-lookup-title">

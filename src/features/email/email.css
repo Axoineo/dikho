@@ -580,20 +580,14 @@ button.em-camp-row:hover { background: var(--inbox-row-hover); }
   .em-step { flex: 0 0 auto; }
   .em-lookup { flex-wrap: wrap; }
   .em-lookup .em-btn { flex: 1; }
-  .page-header .em-chips { justify-content: flex-start; }
+  .crm-header .em-chip { min-height: 40px; }
 }
 @media (max-width: 480px) {
   .em-grid-4 { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ── The redesign (docs/DESIGN.md) ──────────────────────────────────────── */
-/* Page headers: the same title and line as every other page. */
-.em-page .page-header { align-items: flex-end; gap: 16px; margin-bottom: 16px; }
-.em-page .page-header h1 {
-  margin: 0; color: var(--text); font-family: "Google Sans", "Google Sans Text", system-ui, sans-serif;
-  font-size: 20px; font-weight: 500; line-height: 1.2; letter-spacing: 0;
-}
-.em-page .page-header p { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+.em-page:not(.em-settings) > .crm-header { margin-bottom: var(--crm-stack); }
 /* Status pills are tinted words; the dot inside them is redundant. */
 .em-pill > .em-dot { display: none; }
 .em-table th, .em-table td { width: auto; }

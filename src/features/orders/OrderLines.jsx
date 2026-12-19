@@ -17,7 +17,7 @@ import QuickItem from './QuickItem'
 const rateChoices = (current) => (current && !GST_RATES.some((rate) => rate.value === current) ? [...GST_RATES, { value: current, label: `${current}%` }] : GST_RATES)
 
 /** The lines of an order. `catalogue` is { items, units, ledgers, groups }, `totals` what formTotals() says. */
-export default function OrderLines({ kind, form, amend, totals, shown, catalogue, salesLines, readOnly, onAddLedger, onItemAdded, onOpened }) {
+export default function OrderLines({ headingIcon, kind, form, amend, totals, shown, catalogue, salesLines, readOnly, onAddLedger, onItemAdded, onOpened }) {
   const { can } = useAccess()
   const [open, setOpen] = useState(() => new Set())
   const [adding, setAdding] = useState(null)
@@ -51,7 +51,7 @@ export default function OrderLines({ kind, form, amend, totals, shown, catalogue
   }
 
   return (
-    <FormCard title={account ? 'Amounts' : 'Items'}>
+    <FormCard icon={headingIcon} title={account ? 'Amounts' : 'Items'}>
       <div className="crm-order-tools">
         <Segmented label="Layout" value={form.layout} options={LAYOUTS} onChange={askLayout} />
         <Field label={account ? 'Amounts are' : 'Prices are'} htmlFor="order-with-tax">

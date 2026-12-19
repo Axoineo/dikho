@@ -1,3 +1,4 @@
+import { PageHeader } from '../../components/crm/CrmUi'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
@@ -58,18 +59,14 @@ export default function EmailCampaigns() {
 
   const canCreate = can('email_campaigns.create')
   return (
-    <div className="em-page" style={{ paddingBottom: 96 }}>
-      <div className="page-header">
-        <div>
-          <h1>Campaigns</h1>
-          <p>Marketing email to clients, vendors and leads who agreed to receive it, approved by a second person before it goes out.</p>
-        </div>
+    <div className="em-page crm-page-inset" style={{ paddingBottom: 96 }}>
+      <PageHeader title="Campaigns" subtitle="Email campaigns for opted-in contacts. A second person must approve each send.">
         {canCreate && (
-          <button type="button" className="em-btn em-btn-primary" onClick={() => navigate('/email/campaigns/new')}>
+          <button type="button" className="crm-btn crm-btn--primary" onClick={() => navigate('/email/campaigns/new')}>
             <Icon name="plus" size={16} /> New campaign
           </button>
         )}
-      </div>
+      </PageHeader>
 
       {error && <Banner tone="danger" title="Could not load campaigns">{error}</Banner>}
       {data && !data.readiness?.ready && (

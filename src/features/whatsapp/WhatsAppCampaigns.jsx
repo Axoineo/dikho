@@ -40,6 +40,7 @@ export default function WhatsAppCampaigns({ startCreating = false }) {
 
   const load = useCallback(() => {
     setLoading(true)
+    setError(null)
     apiGet('/campaigns')
       .then((data) => setCampaigns(data.campaigns))
       .catch((err) => setError(err.message))
@@ -51,7 +52,7 @@ export default function WhatsAppCampaigns({ startCreating = false }) {
   // Checked here, not when starting: permissions can arrive after the first draw.
   if (creating && can('campaigns.send')) {
     return (
-      <div className="wa-page">
+      <div className="wa-page crm-page-inset">
         <PageHeader
           title="New campaign"
           subtitle="Pick an audience, choose an approved template, preview it, then send."
@@ -66,10 +67,10 @@ export default function WhatsAppCampaigns({ startCreating = false }) {
   }
 
   return (
-    <div className="wa-page">
-      <PageHeader title="Campaigns" subtitle="Every bulk send, with live delivery and read counts. Open one to see how it did.">
+    <div className="wa-page crm-page-inset">
+      <PageHeader title="Campaigns" subtitle="WhatsApp campaigns, delivery and read counts.">
         {can('campaigns.send') && (
-          <button type="button" className="primary-button" onClick={() => setCreating(true)}>
+          <button type="button" className="crm-btn crm-btn--primary" onClick={() => setCreating(true)}>
             <Icon name="plus" size={16} /> New campaign
           </button>
         )}
@@ -80,9 +81,13 @@ export default function WhatsAppCampaigns({ startCreating = false }) {
       <Panel>
         {loading ? (
           <EmptyState>Loading campaigns…</EmptyState>
+        ) : error ? (
+          <EmptyState title="Could not load campaigns">
+            <button type="button" className="crm-btn crm-btn--secondary" onClick={load}>Try again</button>
+          </EmptyState>
         ) : campaigns.length === 0 ? (
           <EmptyState title="No campaigns yet">
-            Create one to send your approved template to a list of contacts.
+            {can('campaigns.send') ? 'Create a campaign with an approved template.' : 'Campaigns will appear here.'}
           </EmptyState>
         ) : (
           <Table

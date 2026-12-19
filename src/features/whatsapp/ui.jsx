@@ -1,5 +1,6 @@
 import { Icon } from '../../components/Icon'
-import { PageHeader as CrmPageHeader } from '../../components/crm/CrmUi'
+import { StatusPill } from '../../components/crm/CrmUi'
+export { PageHeader } from '../../components/crm/CrmUi'
 import './whatsapp.css'
 
 // Shared Tailwind primitives for the WhatsApp Marketing screens. Colours come
@@ -26,21 +27,10 @@ export function PanelHead({ title, subtitle, children }) {
   )
 }
 
-const BADGE_TONES = {
-  neutral: 'bg-line-soft text-muted',
-  success: 'bg-tint-ok text-ok',
-  info: 'bg-brand-soft text-brand-ink',
-  warn: 'bg-tint-warn text-[#8a5a0b] dark:text-accent',
-  danger: 'bg-tint-danger text-danger',
-}
+const BADGE_TONES = { success: 'active', warn: 'pending' }
 
 export function Badge({ tone = 'neutral', children }) {
-  return (
-    <span className={`inline-flex h-5 items-center gap-1.5 whitespace-nowrap rounded-full
-      px-2 text-[11px] font-medium ${BADGE_TONES[tone]}`}>
-      {children}
-    </span>
-  )
+  return <StatusPill tone={BADGE_TONES[tone] ?? tone}>{children}</StatusPill>
 }
 
 const ALERT_TONES = {
@@ -123,16 +113,6 @@ export function Avatar({ name, phone }) {
       bg-brand-soft text-[11px] font-medium text-brand-ink">
       {label}
     </span>
-  )
-}
-
-// The same header as every other page (docs/DESIGN.md): title, one line,
-// actions on the right. No all-capitals label above it.
-export function PageHeader({ title, subtitle, children }) {
-  return (
-    <div className="mb-4">
-      <CrmPageHeader title={title} subtitle={subtitle}>{children}</CrmPageHeader>
-    </div>
   )
 }
 

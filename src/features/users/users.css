@@ -45,21 +45,7 @@
 .um-empty { padding: 24px 0; }
 
 /* ── The app's older shared pieces, brought to the same look here ───────
-   This module still uses the global .search-box, .primary-button,
-   .secondary-button, .icon-button, .field, .table-card, .page-error,
-   .empty-state and .modal-card from src/index.css. Scoped to .um-page so no
-   other screen moves; their dark overrides lose to these at equal weight
-   because this file loads later. */
-.um-page .search-box {
-  width: auto; height: 32px; padding: 0 10px; gap: 8px;
-  border: 1px solid var(--crm-border-strong); border-radius: var(--crm-radius-sm);
-  background: var(--crm-input-bg); color: var(--muted); box-shadow: none;
-}
-.um-page .search-box:focus-within { border-color: var(--brand-blue); box-shadow: 0 0 0 3px var(--crm-ring); }
-.um-page .search-box input { font-size: var(--crm-text-md); color: var(--text); }
-.um-page .search-box input::placeholder { color: var(--crm-placeholder); }
-.um-page .search-clear { color: var(--muted); }
-
+   Other tabs and dialogs still use base controls from index.css. */
 .um-page .primary-button,
 .um-page .secondary-button {
   min-height: 32px; height: 32px; padding: 0 12px; gap: 6px;
@@ -95,18 +81,6 @@
 .um-page .field input:disabled,
 .um-page .field select:disabled { background: var(--crm-subtle); color: var(--muted); }
 
-.um-page .table-card {
-  border: 1px solid var(--line); border-radius: var(--crm-radius-md); background: var(--surface); box-shadow: none;
-}
-.um-page .table-card table { width: 100%; border-collapse: collapse; }
-.um-page .table-card th {
-  height: 36px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--surface);
-  color: var(--muted); font-size: var(--crm-text-xs); font-weight: 400; letter-spacing: 0; text-transform: none; text-align: left;
-}
-.um-page .table-card td {
-  padding: 8px 12px; border-bottom: 1px solid var(--line-soft); color: var(--text); font-size: var(--crm-text-md);
-}
-.um-page .table-card tbody tr:last-child td { border-bottom: 0; }
 .um-page .row-action { width: auto; height: auto; border: 0; background: none; color: var(--muted); }
 
 .um-page .page-error {
@@ -116,10 +90,6 @@
 }
 .um-page .page-error strong { font-weight: 500; }
 .um-page .page-error p { color: inherit; }
-.um-page .empty-state { height: 200px; }
-.um-page .empty-title { color: var(--crm-strong); font-size: var(--crm-text-lg); font-weight: 500; }
-.um-page .empty-copy { color: var(--muted); font-size: var(--crm-text-md); }
-
 .um-page .modal-backdrop { background: var(--crm-scrim); }
 .um-page .modal-card {
   padding: 20px; border: 1px solid var(--line); border-radius: var(--crm-radius-md);
@@ -169,11 +139,12 @@
 .um-tab:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: 6px 6px 0 0; }
 
 /* ── Summary tiles ────────────────────────────────────────────────────── */
+.um-stats[hidden] { display: none; }
 .um-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
 .um-stat {
   display: flex; flex-direction: column-reverse; justify-content: flex-end; align-items: flex-start; gap: 2px; min-width: 0;
-  padding: 10px 12px; border: 0; border-radius: var(--crm-radius-sm);
-  background: var(--crm-subtle); color: var(--text); font: inherit; text-align: left;
+  padding: 10px 12px; border: 1px solid var(--workspace-rule, var(--line)); border-radius: var(--crm-radius-sm);
+  background: var(--surface); color: var(--text); font: inherit; text-align: left;
 }
 button.um-stat { cursor: pointer; transition: background-color 0.12s ease; }
 button.um-stat:hover { background: var(--crm-fill); }
@@ -183,17 +154,8 @@ button.um-stat:focus-visible { outline: 2px solid var(--focus-ring); outline-off
 
 /* ── Toolbar ──────────────────────────────────────────────────────────── */
 .um-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.um-toolbar .search-box { flex: 1 1 260px; min-width: 200px; max-width: 420px; }
-.um-filter {
-  height: 32px; padding: 0 28px 0 10px; border: 1px solid var(--crm-border-strong); border-radius: var(--crm-radius-sm);
-  background: var(--crm-input-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b95a5' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 9px center;
-  color: var(--text); font: inherit; font-size: var(--crm-text-md); appearance: none; cursor: pointer;
-}
-
 /* ── People table ─────────────────────────────────────────────────────── */
 .um-people td { vertical-align: middle; }
-.um-row { cursor: pointer; }
-.um-row:hover td { background: var(--crm-hover); }
 .um-person { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .um-name { color: var(--crm-strong); font-weight: 500; text-decoration: none; }
 .um-name:hover { color: var(--brand-ink); text-decoration: underline; }
@@ -454,8 +416,9 @@ button.um-stat:focus-visible { outline: 2px solid var(--focus-ring); outline-off
   .um-form fieldset { grid-template-columns: minmax(0, 1fr); }
   .um-field { flex-direction: column; gap: 2px; }
   .um-field dd { text-align: left; }
-  .um-toolbar .um-filter { flex: 1 1 calc(50% - 4px); }
-  .um-toolbar .search-box { max-width: none; }
+  .um-tab { min-height: 40px; }
+  .um-people td:first-child { overflow-wrap: anywhere; }
+  .um-page .crm-count { flex-basis: 100%; text-align: right; }
   .um-profile-actions { width: 100%; }
   .um-session-list li { flex-wrap: wrap; }
   .um-presets { opacity: 1; }

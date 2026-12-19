@@ -51,7 +51,8 @@
 .wa-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
 .wa-kpi {
   display: flex; flex-direction: column; gap: 2px; min-width: 0;
-  padding: 12px 14px; border-radius: var(--crm-radius-sm, 8px); background: var(--crm-subtle, #f4f5f6);
+  padding: 12px 14px; border-radius: var(--crm-radius-sm); background: var(--surface);
+  border: 1px solid var(--workspace-rule, var(--line));
 }
 .wa-kpi-label { color: var(--muted); font-size: 0.75rem; }
 .wa-kpi-value {

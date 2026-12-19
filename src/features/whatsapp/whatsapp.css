@@ -3,6 +3,8 @@
    .secondary-button; inside .wa-page those take the same size and type as
    the CRM buttons, without touching other screens. The inbox is styled in
    its components and the --inbox-* tokens. */
+.wa-page > .crm-records { margin-top: var(--crm-stack); overflow: hidden; }
+.wa-page > .crm-header { margin-bottom: var(--crm-stack); }
 .wa-page .primary-button,
 .wa-page .secondary-button {
   min-height: 32px;
@@ -25,4 +27,4 @@
    Columns size to their content here, and tight ones shrink to fit. */
 .wa-page table .wa-cell { width: auto; }
 .wa-page table .wa-cell.wa-tight { width: 1%; }
-.wa-page table th.wa-cell { text-transform: none; letter-spacing: 0; }
+.wa-page table th.wa-cell { background: var(--crm-head-bg); font-weight: 500; text-transform: none; letter-spacing: 0; }

@@ -1,3 +1,4 @@
+import { PageHeader } from '../../components/crm/CrmUi'
 import { useEffect, useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { emailApi } from './emailApi'
@@ -56,12 +57,8 @@ export default function EmailAnalytics() {
   const outcomeMax = Math.max(1, ...outcomes.map(([, n]) => n))
 
   return (
-    <div className="em-page" style={{ paddingBottom: 96 }}>
-      <div className="page-header">
-        <div>
-          <h1>Email analytics</h1>
-          <p>Sending and consent from Dikho's own records. Delivery events exist only for mail sent through Amazon SES.</p>
-        </div>
+    <div className="em-page crm-page-inset" style={{ paddingBottom: 96 }}>
+      <PageHeader title="Email analytics" subtitle="Sending and consent from Dikho's own records. Delivery events exist only for mail sent through Amazon SES.">
         <div className="em-chips" role="tablist" aria-label="Period">
           {PERIODS.map((d) => (
             <button key={d} type="button" role="tab" aria-selected={days === d} className={`em-chip${days === d ? ' is-active' : ''}`} onClick={() => setDays(d)}>
@@ -69,7 +66,7 @@ export default function EmailAnalytics() {
             </button>
           ))}
         </div>
-      </div>
+      </PageHeader>
 
       {error && <Banner tone="danger" title="Could not load analytics">{error}</Banner>}
       {!data && !error && <div className="em-grid em-grid-4">{[0, 1, 2, 3].map((i) => <div key={i} className="em-card"><div className="em-skeleton" style={{ height: 52 }} /></div>)}</div>}
