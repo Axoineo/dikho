@@ -46,6 +46,21 @@ test("HisabKitab's headers are understood", () => {
   assert.deepEqual([item.kind, item.group_id, item.unit_id, item.gst_rate, item.hsn_code, item.reverse_charge, item.cess_rate], ['service', 2, 1, 12, '998361', true, 2])
 })
 
+test("HisabKitab's own export imports as it is", () => {
+  // Headers and values as HisabKitab's item export wrote them on 2026-12-19.
+  // Goods and services come as two files, so each is planned on its own.
+  const [goods] = plan([
+    { 'Item Name': 'Banner', 'Item Category': 'Default Group', 'Primary Unit Of Measurement': 'PCS-PIECES', 'GST Applicable': 'Yes', 'GST Rate': '18', 'HSN Code': '4911', 'RCM Applicable': 'No', 'Selling Price Type': 'With GST', 'Selling Price': '118', 'Purchase Price Type': 'Without GST', 'Purchase Price': '80', 'Opening Quantity': '2', 'Opening Rate (Without GST)': '75' },
+  ])
+  const [service] = plan([
+    { 'Service Name': 'Hoarding', 'Item Category': 'Default Group', 'Primary Unit Of Measurement': 'SQF-SQUARE FEET', 'GST Rate': '18', 'SAC Code': '998365', 'Selling Price Type': 'Without GST', 'Type': 'Service' },
+  ])
+  assert.equal(goods.action, 'add', goods.reason)
+  assert.equal(service.action, 'add', service.reason)
+  assert.deepEqual([goods.form.unit_id, goods.form.sale_with_gst, goods.form.purchase_with_gst, goods.form.opening_rate], [1, true, false, '75'])
+  assert.deepEqual([service.form.kind, service.form.unit_id, service.form.sale_with_gst, service.form.hsn_code], ['service', 2, false, '998365'])
+})
+
 test('a rate is read however Excel keeps it', () => {
   const pairs = { 18: '18', '18%': '18', '18.00': '18', 0.18: '18', 0.05: '5', 0: '0', 0.25: '0.25', '0.1%': '0.1', Exempt: 'exempt', NA: 'na', 'No Supply': 'no_supply', 'Nil rated': '0', 17: null, 'x%': null, '': null }
   for (const [text, rate] of Object.entries(pairs)) assert.equal(readRate(text), rate, text)

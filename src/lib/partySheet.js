@@ -34,11 +34,11 @@ export const column = (key, header, kind, ...also) => ({ key, header, kind, name
 /** The company name's own column: `also` are the kind's words for it. */
 export const nameColumn = (...also) => column('company_name', 'Company name', 'text', 'name', 'company', ...also, 'party', 'party name', 'ledger name', 'account name', 'business name')
 export const STATUS = column('status', 'Status', 'status', 'active')
-export const CONTACT_PERSON = column('contact_person', 'Contact person', 'text', 'contact person name', 'contact name', 'attention')
+export const CONTACT_PERSON = column('contact_person', 'Contact person', 'text', 'contact person name', 'contact name', 'person name', 'attention')
 export const CONTACT_COLUMNS = [
   column('contact', 'Phone', 'phone', 'phone number', 'phone no', 'phone 1', 'phone number 1', 'mobile', 'mobile number', 'mobile no', 'contact', 'contact number', 'contact no', 'contact person phone', 'telephone', 'landline'),
   column('alternate_contact', 'Second phone', 'phone', 'phone 2', 'phone number 2', 'mobile 2', 'alternate phone', 'alternate phone number', 'alternate number', 'alternate contact', 'alternate mobile', 'telephone', 'landline'),
-  column('email', 'Email', 'text', 'email id', 'email address', 'mail'),
+  column('email', 'Email', 'text', 'email id', 'email address', 'person email', 'mail'),
 ]
 export const TAX_COLUMNS = [
   column('gstin', 'GSTIN', 'code', 'gst', 'gst no', 'gst number', 'gstin number', 'gstin/uin'),
@@ -159,9 +159,10 @@ const ENTITY_WORDS = {
   'Others': ['others', 'other'],
 }
 const REGISTRATION_WORDS = {
-  Registered: ['regular', 'registered', 'registeredregular'],
-  Composition: ['composition', 'compositiondealer', 'registeredcomposition'],
-  Unregistered: ['unregistered', 'urp', 'notregistered', 'consumer', 'unregisteredconsumer'],
+  // "GST Register Regular" is how HisabKitab's own export writes it.
+  Registered: ['regular', 'registered', 'registeredregular', 'gstregisterregular', 'gstregistered'],
+  Composition: ['composition', 'compositiondealer', 'registeredcomposition', 'gstregistercomposition'],
+  Unregistered: ['unregistered', 'urp', 'notregistered', 'consumer', 'unregisteredconsumer', 'gstunregistered'],
 }
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
@@ -217,8 +218,12 @@ const READERS = {
   yes: (text) => yes(text) ?? { problem: `"${text}" is not an answer. Use Yes or No.` },
   registration: (text, { registrations }) => registrations.find((item) => norm(item) === norm(text)) || wordFor(REGISTRATION_WORDS, text)
     || { problem: `"${text}" is not a GST registration. Use ${registrations.join(', ')}.` },
-  entity: (text) => ENTITY_TYPES.find((item) => norm(item) === norm(text)) || wordFor(ENTITY_WORDS, text)
-    || { problem: `"${text}" is not a type of business this list knows.` },
+  entity(text) {
+    // HisabKitab adds the PAN's letter for it: "Private Limited Company (C)".
+    const words = text.replace(/\s*\([a-z]\)\s*$/i, '')
+    return ENTITY_TYPES.find((item) => norm(item) === norm(words)) || wordFor(ENTITY_WORDS, words)
+      || { problem: `"${text}" is not a type of business this list knows.` }
+  },
   period(text) {
     const match = /^(\d+)(?:\.0+)?\s*(day|month)?s?$/i.exec(text)
     return match ? { fields: { credit_period: match[1], ...(match[2] ? { credit_period_unit: `${match[2].toLowerCase()}s` } : {}) } } : text

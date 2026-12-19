@@ -1,9 +1,9 @@
 # Task: Clients, vendors, sales orders and purchase orders do what HisabKitab does
 
-Status: active (phases 0 to 5 and quotes live since 2026-12-18; sending, data copy and the rest still open)
+Status: active (phases 0 to 5 and quotes live since 2026-12-18; masters copied from HisabKitab 2026-12-19; sending, document copy and the rest still open)
 Owner: Dikho Global Media LLP (owner) with a coding agent
 Started: 2026-12-16
-Last updated: 2026-12-18
+Last updated: 2026-12-19
 
 ## Goal
 
@@ -292,13 +292,33 @@ None of these block phases 0 to 3.
 
 - Phase 1, clients: built, tested in the preview and on a real PostgreSQL (last section).
 
+- Masters copied from HisabKitab to live Dikho on 2026-12-19 (owner's go-ahead, through
+  the app's own import windows): 28 clients (Customers group), 31 vendors (Supplier group),
+  72 goods and 9 services. The ZZ TEST ledgers were left out. Before that, at the owner's
+  request, the old test records were deleted: 6 clients, 4 vendors (and their ledgers),
+  6 sales orders and 1 purchase order. Leads were kept. Afterwards: 67 ledgers, no orders.
+- HisabKitab's own export did not import as it was. The importers know its headers but
+  not some of its values, so the files were converted first: "GST Register Regular",
+  entity types ending in "(C)", "(F)" and so on, units such as "PCS-PIECES", and the
+  headers "Person Name", "Person Email", "Selling/Purchase Price Type" and "Opening Rate
+  (Without GST)". Fixed in code the same day, not deployed: `src/lib/partySheet.js` and
+  `src/lib/itemSheet.js` now read them, and the untouched export plans 135 of its 142 rows
+  (before: 13). The 7 left are the inconsistent records below, each with its reason.
+  Tests: the "own export" cases in `tests/client-sheet.test.js` and
+  `tests/item-sheet.test.js`. A negative opening stock is refused as "at most 4 decimals",
+  which is the wrong reason.
+- Records HisabKitab had inconsistent were changed in the copy: 3 vendors marked
+  Unregistered that have a GSTIN were imported as Registered, 1 marked Registered without
+  a GSTIN as Unregistered, and 3 items with negative opening stock without opening stock.
+  Not copied, as Dikho has no field for them: one client's credit limit and interest rate.
+
 ## Remaining work
 
 - Set the invoice and quote number series in Settings (all four series start as Manual) and
   fill in each list's settings. The invoice prefix must differ from HisabKitab's while both
   issue invoices.
 - Then what the sections below leave open: sending by email and WhatsApp, billed and pending
-  on sales orders, purchase bills, reports, copying the HisabKitab records, the Android
+  on sales orders, purchase bills, reports, copying the HisabKitab orders, invoices and quotes, the Android
   invoice. Credit and debit notes and delivery challans are left out for now (owner,
   2026-12-18).
 
